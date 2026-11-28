@@ -13,6 +13,11 @@ import { PanelToggle } from "./panel-toggle";
 import { SettingsControls } from "./settings-controls";
 import { TTSControlsContent, TTSControlsIcon } from "./tts-controls";
 import { ZoomControlsContent, ZoomControlsIcon } from "./zoom-controls";
+import {
+  BookmarkControls,
+  PinDropHint,
+  type BookmarkControlsProps,
+} from "./bookmark-controls";
 
 const BottomToolbar = ({
   pageNumberInView,
@@ -29,11 +34,13 @@ const BottomToolbar = ({
   onZoomChange,
   onPageChange,
   currentZoom,
+  reflowed,
   pageColour,
   pageColourChangeHandler,
   followAlongEnabled,
   toggleFollowAlong,
-  bookmarkTab,
+  bookmarks,
+  onCancelPinDrop,
 }: {
   pageNumberInView: number;
   currentReadingSpeed: number;
@@ -49,11 +56,13 @@ const BottomToolbar = ({
   onZoomChange: (zoom: number) => void;
   onPageChange: (page: number) => void;
   currentZoom: number | null;
+  reflowed: boolean;
   pageColour: PageColour;
   pageColourChangeHandler: (colour: PageColour) => void;
   followAlongEnabled: boolean;
   toggleFollowAlong: () => void;
-  bookmarkTab?: Tab;
+  bookmarks?: BookmarkControlsProps;
+  onCancelPinDrop?: () => void;
 }) => {
   const [pageNumber, setPageNumber] = useState(1);
 
@@ -87,7 +96,15 @@ const BottomToolbar = ({
 
     return [
       pageTab,
-      ...(bookmarkTab ? [bookmarkTab] : []),
+      ...(bookmarks
+        ? [
+            {
+              children: null,
+              icon: (panel) => <BookmarkControls {...bookmarks} {...panel} />,
+              clickOutsideToClose: true,
+            } satisfies Tab,
+          ]
+        : []),
       {
         children: (
           <ZoomControlsContent
@@ -95,7 +112,7 @@ const BottomToolbar = ({
             onZoomChange={onZoomChange}
           />
         ),
-        icon: <ZoomControlsIcon />,
+        icon: <ZoomControlsIcon reflowed={reflowed} />,
         clickOutsideToClose: true,
       },
       {
@@ -129,8 +146,8 @@ const BottomToolbar = ({
       },
       {
         children: null,
-        icon: <SettingsControls />,
-        clickOutsideToClose: false,
+        icon: (panel) => <SettingsControls {...panel} />,
+        clickOutsideToClose: true,
       },
       {
         children: null,
@@ -142,6 +159,7 @@ const BottomToolbar = ({
     pageNumber,
     pageNumberInView,
     currentZoom,
+    reflowed,
     currentReadingSpeed,
     readingStatus,
     pageColour,
@@ -158,12 +176,15 @@ const BottomToolbar = ({
     skipToPreviousSentence,
     toggleFollowAlong,
     pageColourChangeHandler,
-    bookmarkTab,
+    bookmarks,
   ]);
 
   return (
     <div className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-50 flex -translate-x-1/2 flex-col items-center">
       <RsvpReader pageNumber={pageNumberInView} pageCount={totalPages} />
+      {bookmarks?.droppingPin && onCancelPinDrop && (
+        <PinDropHint onCancel={onCancelPinDrop} />
+      )}
       <ExpandableTabs tabs={tabs} />
     </div>
   );

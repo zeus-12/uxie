@@ -4,12 +4,12 @@ import { copyTextToClipboard } from "../../lib/utils";
 import { AskAiMenu } from "./ask-ai-menu";
 import {
   AudioLines,
-  BookmarkPlus,
   ClipboardCopy,
   Highlighter,
   MessageSquarePlus,
   Sparkles,
   TrashIcon,
+  type LucideIcon,
 } from "lucide-react";
 import { useChatStore, useSidebarTabStore } from "../../lib/store";
 import { useState, type RefObject } from "react";
@@ -34,11 +34,17 @@ export type ReadSelectedText = (args: {
   selectionPageNumber?: number;
 }) => Promise<void>;
 
+export type SelectionAction = {
+  icon: LucideIcon;
+  label: string;
+  onSelect: () => void;
+};
+
 export const TextSelectionPopover = ({
   content,
   hideTipAndSelection,
   addHighlight,
-  addBookmark,
+  extraActions = [],
   sendMessage,
   stageImageAttachment,
   showAiFeatures,
@@ -50,7 +56,7 @@ export const TextSelectionPopover = ({
   // AI input steals focus and collapses the native selection.
   transformSelection: () => void;
   addHighlight: () => void;
-  addBookmark?: () => void;
+  extraActions?: SelectionAction[];
   content: {
     text?: string | undefined;
     image?: string | undefined;
@@ -115,15 +121,14 @@ export const TextSelectionPopover = ({
       icon: Highlighter,
       tooltip: "Highlight",
     },
-    isTextHighlight &&
-      addBookmark && {
-        onClick: () => {
-          addBookmark();
-          hideTipAndSelection();
-        },
-        icon: BookmarkPlus,
-        tooltip: "Bookmark passage",
+    ...extraActions.map((action) => ({
+      onClick: () => {
+        action.onSelect();
+        hideTipAndSelection();
       },
+      icon: action.icon,
+      tooltip: action.label,
+    })),
     !isTextHighlight &&
       content.image &&
       stageImageAttachment && {
@@ -163,7 +168,6 @@ export const TextSelectionPopover = ({
                 onClick={option.onClick}
               >
                 <option.icon
-                  aria-hidden="true"
                   className={
                     "accent" in option && option.accent
                       ? "h-5 w-5 text-primary group-hover:opacity-80"
@@ -201,7 +205,6 @@ export const HighlightedTextPopover = ({
           }}
         >
           <TrashIcon
-            aria-hidden="true"
             size={18}
             className="rounded-full text-muted-foreground group-hover:text-danger"
           />

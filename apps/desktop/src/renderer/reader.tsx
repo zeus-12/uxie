@@ -4,7 +4,6 @@ import { ChevronLeftIcon, SettingsIcon } from "lucide-react";
 import workerSrc from "pdfjs-dist/legacy/build/pdf.worker.min.js?url";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
-  PdfLoader,
   type IHighlight,
   type ScaledPosition,
 } from "react-pdf-highlighter";
@@ -17,6 +16,7 @@ import {
   Sidebar,
   SidebarSettingsButton,
 } from "@uxie/shared/components/workspace/sidebar";
+import { PdfLoader } from "@uxie/shared/components/pdf-reader/pdf-loader";
 import { DocumentTitle } from "@uxie/shared/components/workspace/document-title";
 import {
   AnnotatedPdfExportMenuItem,
@@ -54,17 +54,16 @@ import type {
   PdfPassageAnchor,
   RectInput,
 } from "@uxie/shared/schema";
-import { MAX_BOOKMARK_PASSAGE_LENGTH } from "@uxie/shared/lib/bookmarks";
+import {
+  MAX_BOOKMARK_PASSAGE_LENGTH,
+  bookmarkTitle,
+} from "@uxie/shared/lib/bookmarks";
+import type { BookmarkControlsProps } from "@uxie/shared/components/pdf-reader/toolbar/bookmark-controls";
 import { blobToDataUrl } from "@uxie/shared/lib/normalize-chat-image";
 import { isDocumentImageUrl } from "../chat-messages";
 import { Chat } from "./chat";
 import { Notes } from "./notes";
 import { FlashcardsPanel } from "./flashcards";
-import {
-  BookmarksToolbarContent,
-  BookmarksToolbarIcon,
-  bookmarkTitle,
-} from "./bookmarks";
 
 type PdfViewerInstance = HighlighterInstance["viewer"];
 
@@ -155,9 +154,6 @@ type NotesEditor = {
   document: unknown[];
 };
 
-// Mirror the web: a highlight also drops a block into the notes editor — a
-// linked quote for text, the screenshot for an area selection. No-op if the
-// notes tab hasn't mounted the editor yet.
 function appendNoteBlock(block: unknown) {
   const editor = useBlocknoteEditorStore.getState()
     .editor as NotesEditor | null;
@@ -321,11 +317,8 @@ function ReaderContent({
     };
   }, [docId]);
 
-  // PdfHighlighter owns the pdf.js PDFViewer. Capture it here (stable callback
-  // ref, so it only fires on mount/unmount) and hand it to usePdfReader, which
-  // needs the live instance to track the page in view and apply zoom. The ref
-  // mirrors it for callbacks that shouldn't re-subscribe when it arrives.
   const [pdfViewer, setPdfViewer] = useState<PdfViewerInstance | null>(null);
+  const [reflowed, setReflowed] = useState(false);
   const handleHighlighterRef = useCallback(
     (instance: HighlighterInstance | null) => {
       setPdfViewer(instance?.viewer ?? null);
@@ -385,6 +378,7 @@ function ReaderContent({
     skipSentence,
     skipToPreviousSentence,
     handleZoomChange,
+    handleToolbarZoomChange,
     handlePageChange,
     readSelectedText,
     currentZoom,
@@ -399,6 +393,7 @@ function ReaderContent({
     zoomLevel: doc.zoomLevel,
     pageCount: doc.pageCount,
     viewer: pdfViewer,
+    reflowed,
     onSaveReaderState: (state) => {
       void window.uxieAPI.updateReaderState(docId, state);
     },
@@ -415,9 +410,8 @@ function ReaderContent({
       { id: hlId, position, content, comment: { text: "", emoji: "" } },
     ]);
 
-    // An area selection is a screenshot: write it into the document's folder
-    // first, so the note holds a url rather than half a megabyte of base64 that
-    // would be re-serialised on every autosave.
+    // Stored as a file so the note holds a url, not base64 that every autosave
+    // would re-serialise.
     let imageUrl: string | null = null;
     if (!isText && content.image) {
       const bytes = dataUrlToBytes(content.image);
@@ -620,35 +614,24 @@ function ReaderContent({
     setBookmarkAnnouncement({ id: createId(), message: "Bookmark deleted" });
   }, []);
 
-  const bookmarkTab = useMemo(
-    () => ({
-      icon: (
-        <BookmarksToolbarIcon
-          count={bookmarks.length}
-          active={bookmarks.some(
-            (bookmark) =>
-              bookmark.pageNumber === pageNumberInView &&
-              bookmark.location === null,
-          )}
-        />
-      ),
-      children: (
-        <BookmarksToolbarContent
-          bookmarks={bookmarks}
-          pageNumber={pageNumberInView}
-          loading={bookmarksLoading}
-          savingPage={savingPageBookmark}
-          droppingPin={droppingPin}
-          onTogglePinDrop={() => setDroppingPin((active) => !active)}
-          onAddPage={addPageBookmark}
-          onOpenBookmark={openBookmark}
-          onRenameBookmark={renameBookmark}
-          onDeleteBookmark={deleteBookmark}
-        />
-      ),
-      // The list is portalled outside ExpandableTabs, so its clicks
-      // must not collapse the toolbar control underneath it.
-      clickOutsideToClose: false,
+  const togglePinDrop = useCallback(
+    () => setDroppingPin((active) => !active),
+    [],
+  );
+
+  const bookmarkControls = useMemo(
+    (): BookmarkControlsProps => ({
+      bookmarks,
+      pageNumber: pageNumberInView,
+      loading: bookmarksLoading,
+      savingPage: savingPageBookmark,
+      droppingPin,
+      pinDropUnavailable: reflowed,
+      onTogglePinDrop: togglePinDrop,
+      onAddPage: addPageBookmark,
+      onOpenBookmark: openBookmark,
+      onRenameBookmark: renameBookmark,
+      onDeleteBookmark: deleteBookmark,
     }),
     [
       bookmarks,
@@ -656,6 +639,8 @@ function ReaderContent({
       bookmarksLoading,
       savingPageBookmark,
       droppingPin,
+      reflowed,
+      togglePinDrop,
       addPageBookmark,
       openBookmark,
       renameBookmark,
@@ -775,6 +760,8 @@ function ReaderContent({
                   pinDropActive={droppingPin}
                   onPinDrop={dropPin}
                   onPinDropCancel={cancelPinDrop}
+                  onZoomChange={handleZoomChange}
+                  onReflowChange={setReflowed}
                 />
               )}
             </PdfLoader>
@@ -791,14 +778,16 @@ function ReaderContent({
               skipSentence={skipSentence}
               skipToPreviousSentence={skipToPreviousSentence}
               totalPages={doc.pageCount}
-              onZoomChange={handleZoomChange}
+              onZoomChange={handleToolbarZoomChange}
               onPageChange={handlePageChange}
               currentZoom={currentZoom}
+              reflowed={reflowed}
               pageColour={pageColour}
               pageColourChangeHandler={pageColourChangeHandler}
               followAlongEnabled={followAlongEnabled}
               toggleFollowAlong={toggleFollowAlong}
-              bookmarkTab={bookmarkTab}
+              bookmarks={bookmarkControls}
+              onCancelPinDrop={cancelPinDrop}
             />
           </div>
         </div>
