@@ -9,6 +9,7 @@ import {
   MessageSquarePlus,
   Sparkles,
   TrashIcon,
+  type LucideIcon,
 } from "lucide-react";
 import { useChatStore, useSidebarTabStore } from "../../lib/store";
 import { useState, type RefObject } from "react";
@@ -33,10 +34,17 @@ export type ReadSelectedText = (args: {
   selectionPageNumber?: number;
 }) => Promise<void>;
 
+export type SelectionAction = {
+  icon: LucideIcon;
+  label: string;
+  onSelect: () => void;
+};
+
 export const TextSelectionPopover = ({
   content,
   hideTipAndSelection,
   addHighlight,
+  extraActions = [],
   sendMessage,
   stageImageAttachment,
   showAiFeatures,
@@ -48,6 +56,7 @@ export const TextSelectionPopover = ({
   // AI input steals focus and collapses the native selection.
   transformSelection: () => void;
   addHighlight: () => void;
+  extraActions?: SelectionAction[];
   content: {
     text?: string | undefined;
     image?: string | undefined;
@@ -112,6 +121,14 @@ export const TextSelectionPopover = ({
       icon: Highlighter,
       tooltip: "Highlight",
     },
+    ...extraActions.map((action) => ({
+      onClick: () => {
+        action.onSelect();
+        hideTipAndSelection();
+      },
+      icon: action.icon,
+      tooltip: action.label,
+    })),
     !isTextHighlight &&
       content.image &&
       stageImageAttachment && {

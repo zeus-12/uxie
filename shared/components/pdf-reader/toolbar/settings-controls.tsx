@@ -1,5 +1,4 @@
 import { badgeVariants } from "../../ui/badge";
-import { Button } from "../../ui/button";
 import { ScrollArea } from "../../ui/scroll-area";
 import { Switch } from "../../ui/switch";
 import { usePdfSettingsStore } from "../../../lib/store";
@@ -8,16 +7,13 @@ import { BROWSER_VOICES } from "../../../lib/tts/providers/browser-provider";
 import { KOKORO_VOICES } from "../../../lib/tts/providers/kokoro-provider";
 import type { TTSVoice } from "../../../lib/tts/types";
 import { cn } from "../../../lib/utils";
-import { AnimatePresence, motion } from "framer-motion";
 import { CheckIcon, SettingsIcon } from "lucide-react";
 import {
-  useEffect,
   useId,
-  useRef,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
-import { useOnClickOutside } from "usehooks-ts";
+import { ToolbarPopover } from "./toolbar-popover";
 
 type SettingsReader = "pdf" | "article";
 
@@ -52,8 +48,6 @@ export const SettingsControls = ({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) => {
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
   const linksDisabled = usePdfSettingsStore((state) => state.linksDisabled);
   const toggleLinksDisabled = usePdfSettingsStore(
     (state) => state.toggleLinksDisabled,
@@ -76,27 +70,6 @@ export const SettingsControls = ({
   );
   const reflowOnZoom = usePdfSettingsStore((state) => state.reflowOnZoom);
   const setReflowOnZoom = usePdfSettingsStore((state) => state.setReflowOnZoom);
-
-  useOnClickOutside(panelRef, (event) => {
-    if (!open || triggerRef.current?.contains(event.target as Node)) return;
-    onOpenChange(false);
-  });
-
-  const onOpenChangeRef = useRef(onOpenChange);
-  useEffect(() => {
-    onOpenChangeRef.current = onOpenChange;
-  });
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      onOpenChangeRef.current(false);
-      triggerRef.current?.focus();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open]);
 
   const settingsOptions: SettingOption[] =
     reader === "article"
@@ -145,80 +118,56 @@ export const SettingsControls = ({
     getEngineFromVoice(voice) === "kokoro";
 
   return (
-    <div className="flex h-full w-full items-center justify-center">
-      <Button
-        ref={triggerRef}
-        type="button"
-        variant="ghost"
-        size="xs"
-        className="block"
-        aria-label="Reader settings"
-        title="Reader settings"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={(e) => {
-          e.stopPropagation();
-          onOpenChange(!open);
-        }}
-      >
+    <ToolbarPopover
+      open={open}
+      onOpenChange={onOpenChange}
+      label="Reader settings"
+      align="toolbar"
+      className="w-96 md:w-72"
+      trigger={
         <SettingsIcon
           aria-hidden="true"
           size={20}
           className={cn(hasActiveSettings && "text-foreground")}
         />
-      </Button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.12, ease: "easeOut" }}
-            className="absolute bottom-[calc(100%+0.75rem)] z-[99] cursor-default max-md:left-1/2 max-md:w-[calc(100vw-1rem)] max-md:max-w-sm max-md:-translate-x-1/2 md:right-0 md:w-72"
-            ref={panelRef}
-            role="dialog"
-            aria-label="Reader settings"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <ScrollArea className="max-h-[min(32rem,62vh)] rounded-xl border border-border bg-popover text-popover-foreground shadow-lg [&>[data-radix-scroll-area-viewport]]:max-h-[min(32rem,62vh)] [&>[data-radix-scroll-area-viewport]]:overscroll-none">
-              <div className="p-1">
-                {settingsOptions.length > 0 && (
-                  <>
-                    <Section title="Reading">
-                      {settingsOptions.map((option) => (
-                        <SettingToggleRow key={option.id} option={option} />
-                      ))}
-                    </Section>
-                    <div className="-mx-1 my-1 h-px bg-border" />
-                  </>
-                )}
-                <Section title="Voice">
-                  <div
-                    role="radiogroup"
-                    aria-label="Voice"
-                    onKeyDown={moveVoiceSelection}
-                  >
-                    {VOICE_GROUPS.map((group, groupIndex) => (
-                      <VoiceGroup
-                        firstRadioFocusable={
-                          groupIndex === 0 && !hasKnownVoice(voice)
-                        }
-                        key={group.title}
-                        title={group.title}
-                        description={group.description}
-                        voices={group.voices}
-                        selectedVoice={voice}
-                        onSelect={setVoice}
-                      />
-                    ))}
-                  </div>
-                </Section>
-              </div>
-            </ScrollArea>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+      }
+    >
+      <ScrollArea className="max-h-[min(32rem,62vh)] [&>[data-radix-scroll-area-viewport]]:max-h-[min(32rem,62vh)] [&>[data-radix-scroll-area-viewport]]:overscroll-none">
+        <div className="p-1">
+          {settingsOptions.length > 0 && (
+            <>
+              <Section title="Reading">
+                {settingsOptions.map((option) => (
+                  <SettingToggleRow key={option.id} option={option} />
+                ))}
+              </Section>
+              <div className="-mx-1 my-1 h-px bg-border" />
+            </>
+          )}
+          <Section title="Voice">
+            <div
+              role="radiogroup"
+              aria-label="Voice"
+              onKeyDown={moveVoiceSelection}
+            >
+              {VOICE_GROUPS.map((group, groupIndex) => (
+                <VoiceGroup
+                  firstRadioFocusable={
+                    groupIndex === 0 && !hasKnownVoice(voice)
+                  }
+                  key={group.title}
+                  title={group.title}
+                  description={group.description}
+                  voices={group.voices}
+                  selectedVoice={voice}
+                  onSelect={setVoice}
+                />
+              ))}
+            </div>
+          </Section>
+        </div>
+      </ScrollArea>
+    </ToolbarPopover>
   );
 };
 

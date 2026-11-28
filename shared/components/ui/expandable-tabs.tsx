@@ -65,6 +65,7 @@ export function ExpandableTabs({ tabs }: { tabs: Tab[] }) {
   return (
     <div
       ref={outsideClickRef}
+      data-toolbar-surface
       className="relative flex w-max max-w-[calc(100vw-1rem)] items-center divide-x rounded-2xl border border-border bg-popover text-popover-foreground shadow-[0_4px_16px_-4px_rgb(0_0_0/0.18)]"
     >
       {tabs.map((tab, index) => {
