@@ -84,6 +84,10 @@ export interface PickedPdf {
   bytes: Uint8Array;
 }
 
+export type OpenedPdf =
+  | { status: "opened"; pdf: PickedPdf }
+  | { status: "failed"; name: string };
+
 export interface EmbeddedChunk extends PdfChunk {
   embedding: number[];
 }
@@ -96,7 +100,7 @@ export interface IpcInvokeContract {
 
   "documents:pickPdf": { args: []; result: PickedPdf | null };
   /** The next PDF opened from outside the window (Finder, Dock, File menu). */
-  "documents:takeOpenedPdf": { args: []; result: PickedPdf | null };
+  "documents:takeOpenedPdf": { args: []; result: OpenedPdf | null };
   "documents:import": {
     args: [name: string, bytes: Uint8Array];
     result: Document;

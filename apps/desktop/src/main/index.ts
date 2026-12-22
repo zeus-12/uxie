@@ -55,11 +55,8 @@ import { exportAnnotatedPdf } from "./pdf-export";
 import { checkForUpdate } from "./updates";
 import { getInitialBounds, rememberWindowState } from "./window-state";
 
-// Without this, app.getName() falls back to package.json's "name" — the
-// workspace's "@uxie/desktop" — and userData lands in a nested "@uxie/desktop"
-// folder. Packaged builds already resolve to "Uxie" via electron-builder's
-// productName, so setting it here is what makes dev and packaged agree on one
-// directory. Must run before anything resolves app.getPath("userData").
+// Dev would otherwise use package.json's "@uxie/desktop" as its userData folder.
+// Must run before anything resolves app.getPath("userData").
 app.setName("Uxie");
 app.setAboutPanelOptions({ applicationName: "Uxie", version: "" });
 
@@ -71,9 +68,6 @@ let settingsRequested = false;
 
 const isMac = process.platform === "darwin";
 
-// One handler per invoke channel. Typing the table as the mapped contract
-// makes a missing/extra/mistyped handler a compile error — the contract and
-// main can't drift.
 const invokeHandlers: {
   [K in keyof IpcInvokeContract]: (
     ...args: IpcInvokeContract[K]["args"]
@@ -279,6 +273,7 @@ if (app.requestSingleInstanceLock()) {
     if (!isMac) app.quit();
   });
   start().catch((error: unknown) => {
+    console.error("[uxie] startup failed", error);
     dialog.showErrorBox("Uxie couldn't start", String(error));
     app.exit(1);
   });

@@ -17,20 +17,32 @@ poll_seconds=20
 timeout_seconds=$((40 * 60))
 
 commit="$(gh api "repos/$repo/commits/$tag" --jq .sha)"
-digest=""
+errors="$(mktemp)"
+work=""
+trap 'rm -rf "$errors" "$work"' EXIT
 waited=0
+finished=""
 echo "waiting for $asset on ${tag}…"
 while :; do
   # On a 404 gh prints the error body to stdout, so only a successful call's output is a digest.
   if digest="$(gh api "repos/$repo/releases/tags/$tag" \
-    --jq ".assets[] | select(.name == \"$asset\") | .digest" 2>/dev/null)" &&
-    [ -n "$digest" ]; then
-    break
+    --jq ".assets[] | select(.name == \"$asset\") | .digest" 2>"$errors")"; then
+    [ -z "$digest" ] || break
+  elif ! grep -q "HTTP 404" "$errors"; then
+    cat "$errors" >&2
+  fi
+
+  if [ -n "$finished" ]; then
+    echo "release build for $tag succeeded but $asset isn't on the release — cask not touched" >&2
+    exit 1
   fi
 
   conclusion="$(gh run list --repo "$repo" --workflow release.yml --branch "$tag" --commit "$commit" \
-    --json conclusion --jq '.[0].conclusion' 2>/dev/null || true)"
-  if [ -n "$conclusion" ] && [ "$conclusion" != "success" ]; then
+    --json conclusion --jq '.[0].conclusion // ""')" || conclusion=""
+  if [ "$conclusion" = "success" ]; then
+    finished=1
+    continue
+  elif [ -n "$conclusion" ]; then
     echo "release build for $tag finished with '$conclusion' — cask not touched" >&2
     exit 1
   fi
@@ -52,7 +64,6 @@ case "$digest" in
 esac
 
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
 gh repo clone "$tap" "$work" -- --depth 1 --quiet
 
 sed -i '' -E "s|^  version \".*\"$|  version \"$v\"|" "$work/$cask"

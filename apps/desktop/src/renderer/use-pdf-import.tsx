@@ -116,7 +116,7 @@ export function usePdfImport({
     if (taking.current) return;
     try {
       const picked = await pick();
-      if (picked) await load(picked);
+      if (picked) await (reviewing.current ? load(picked) : review(picked));
       else await reviewOpenedPdf();
     } catch (e) {
       setError(message(e));
@@ -147,12 +147,10 @@ export function usePdfImport({
   }
 
   async function takeOpenedPdf(): Promise<PickedPdf | null> {
-    try {
-      return await window.uxieAPI.takeOpenedPdf();
-    } catch (e) {
-      toast.error(message(e));
-      return takeOpenedPdf();
-    }
+    const opened = await window.uxieAPI.takeOpenedPdf();
+    if (opened?.status !== "failed") return opened?.pdf ?? null;
+    toast.error(`Couldn't open ${opened.name}`);
+    return takeOpenedPdf();
   }
 
   async function reviewOpenedPdf() {
@@ -193,7 +191,8 @@ export function usePdfImport({
     const bytes = await file.arrayBuffer().finally(() => {
       picking.current = false;
     });
-    await load({ name: file.name, bytes: new Uint8Array(bytes) });
+    const dropped = { name: file.name, bytes: new Uint8Array(bytes) };
+    await (reviewing.current ? load(dropped) : review(dropped));
   }
 
   async function confirm() {
