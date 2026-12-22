@@ -128,8 +128,8 @@ Run via `pnpm --filter @uxie/desktop <script>`:
   an Apple Developer ID, so Gatekeeper still blocks a downloaded copy until quarantine is cleared.
 - `pack` and `pack:dmg` sign ad hoc, so they work without the certificate.
 
-`bash scripts/verify-dmg.sh <dmg>` checks the signature and that the packaged app opens its
-window. CI runs it before publishing.
+`bash scripts/verify-dmg.sh <dmg>` checks the signature and that the packaged app shows its
+library. CI runs it before publishing.
 
 To release, from a clean `main`:
 

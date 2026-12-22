@@ -25,11 +25,16 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
+git fetch --quiet origin main
+if ! git merge-base --is-ancestor origin/main HEAD; then
+  echo "main is behind origin — pull first" >&2
+  exit 1
+fi
+
 (cd apps/desktop && npm version "$v" --no-git-tag-version)
 git commit -am "release $tag"
 git tag "$tag"
-git push
-git push origin "$tag"
+git push --atomic origin main "$tag"
 
 echo "pushed $tag — building in the Actions tab"
 bash "$(dirname "$0")/bump-cask.sh" "$v"

@@ -115,8 +115,13 @@ export function usePdfImport({
     }
   }
 
+  function isOpeningAnother() {
+    if (taking.current) toast.info("Another PDF is still being read.");
+    return taking.current;
+  }
+
   async function browse() {
-    if (taking.current) return;
+    if (isOpeningAnother()) return;
     const picked = await whilePicking(() => window.uxieAPI.pickPdf());
     if (picked) await (reviewing.current ? load(picked) : review(picked));
     else await reviewOpenedPdf();
@@ -164,7 +169,8 @@ export function usePdfImport({
   }
 
   async function handlePdfOpened() {
-    if (current.current) toast.info("The other PDF will open after this one.");
+    if (current.current)
+      toast.info("Another PDF is waiting. Finish this one first.");
     else await reviewOpenedPdf();
   }
 
@@ -180,7 +186,7 @@ export function usePdfImport({
       setError("Only PDF files can be imported.");
       return;
     }
-    if (taking.current) return;
+    if (isOpeningAnother()) return;
     const bytes = await whilePicking(() => file.arrayBuffer());
     const cancelled = !reviewing.current;
     if (bytes && !cancelled) {

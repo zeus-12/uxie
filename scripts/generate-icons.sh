@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# Regenerate every raster icon for both apps from the vector sources in
-#   shared/assets/brand/
-#     logo.svg      full logo (mark + wordmark), theme-adaptive
-#     favicon.svg   circular badge, theme-adaptive (blue on light tabs, white on dark)
-#     app-icon.svg        the mark without the wordmark, on a white rounded tile (macOS dock icon)
-#     dmg-background.svg  installer window background
-#
-# Outputs:
-#   apps/web/public/  logo.svg, favicon.svg, favicon.ico, apple-touch-icon.png,
-#                     icon-192.png, icon-512.png
-#   apps/desktop/build/  icon.icns, icon.png, dmg-background.png, dmg-background@2x.png
-#
 # Requires: rsvg-convert (brew install librsvg), iconutil (macOS), python3 + Pillow.
 set -euo pipefail
 

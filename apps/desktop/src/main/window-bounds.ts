@@ -19,17 +19,28 @@ export function isWindowState(value: unknown): value is WindowState {
   );
 }
 
-export function isTitleBarReachable(
-  { x, y, width }: Rectangle,
+function isTitleBarReachable({ x, y, width }: Rectangle, area: Rectangle) {
+  const visibleWidth =
+    Math.min(x + width, area.x + area.width) - Math.max(x, area.x);
+  return (
+    visibleWidth >= MIN_VISIBLE_WIDTH &&
+    y >= area.y &&
+    y + TITLE_BAR_HEIGHT <= area.y + area.height
+  );
+}
+
+export function fitToDisplays(
+  bounds: Rectangle,
   workAreas: Rectangle[],
-): boolean {
-  return workAreas.some((area) => {
-    const visibleWidth =
-      Math.min(x + width, area.x + area.width) - Math.max(x, area.x);
-    return (
-      visibleWidth >= MIN_VISIBLE_WIDTH &&
-      y >= area.y &&
-      y + TITLE_BAR_HEIGHT <= area.y + area.height
-    );
-  });
+): Rectangle | null {
+  const area = workAreas.find((area) => isTitleBarReachable(bounds, area));
+  if (!area) return null;
+  const tooWide = bounds.width > area.width;
+  const tooTall = bounds.height > area.height;
+  return {
+    x: tooWide ? area.x : bounds.x,
+    y: tooTall ? area.y : bounds.y,
+    width: tooWide ? area.width : bounds.width,
+    height: tooTall ? area.height : bounds.height,
+  };
 }

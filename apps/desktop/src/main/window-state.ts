@@ -7,7 +7,7 @@ import {
 import { readFileSync, renameSync, writeFileSync } from "fs";
 import { join } from "path";
 import {
-  isTitleBarReachable,
+  fitToDisplays,
   isWindowState,
   type WindowState,
 } from "./window-bounds";
@@ -31,9 +31,7 @@ export function getInitialBounds(): Pick<
 > {
   const stored = readStored();
   const workAreas = screen.getAllDisplays().map((display) => display.workArea);
-  return stored && isTitleBarReachable(stored.bounds, workAreas)
-    ? stored.bounds
-    : DEFAULT_SIZE;
+  return (stored && fitToDisplays(stored.bounds, workAreas)) ?? DEFAULT_SIZE;
 }
 
 export function rememberWindowState(win: BrowserWindow): void {
