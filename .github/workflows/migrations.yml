@@ -1,0 +1,55 @@
+name: Migrations
+
+on:
+  pull_request:
+    paths:
+      - "apps/web/prisma/**"
+      - ".github/workflows/migrations.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Apply to an empty database
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @uxie/web
+
+      - name: Apply every migration
+        run: pnpm exec prisma migrate deploy
+
+      - name: Check the migrations match schema.prisma
+        run: >
+          pnpm exec prisma migrate diff --exit-code
+          --from-url "$DIRECT_URL" --to-schema-datamodel prisma/schema.prisma
