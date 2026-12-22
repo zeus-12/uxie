@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 
 import { Readability } from "@mozilla/readability";
+import createDOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
-import sanitizeHtml from "sanitize-html";
 
 const BLOCK_SELECTOR = "p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,figcaption,td,th";
 
@@ -16,89 +16,99 @@ const absoluteUrl = (value: string, baseUrl: string) => {
   }
 };
 
+const ALLOWED_TAGS = [
+  "article",
+  "section",
+  "div",
+  "p",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "ul",
+  "ol",
+  "li",
+  "blockquote",
+  "pre",
+  "code",
+  "strong",
+  "b",
+  "em",
+  "i",
+  "u",
+  "s",
+  "a",
+  "figure",
+  "figcaption",
+  "img",
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+  "hr",
+  "br",
+  "sup",
+  "sub",
+];
+
+const ALLOWED_ATTRIBUTES: Record<string, string[]> = {
+  a: ["href", "title"],
+  img: ["src", "alt", "title", "width", "height"],
+  th: ["colspan", "rowspan", "scope"],
+  td: ["colspan", "rowspan"],
+};
+
+const removeUnlistedAttributes = (element: Element) => {
+  const allowed = ALLOWED_ATTRIBUTES[element.localName] ?? [];
+  element
+    .getAttributeNames()
+    .filter((name) => !allowed.includes(name))
+    .forEach((name) => element.removeAttribute(name));
+};
+
+const normalizeLink = (link: Element, baseUrl: string) => {
+  const href = absoluteUrl(link.getAttribute("href") ?? "", baseUrl);
+  if (!href) return link.remove();
+  link.setAttribute("href", href);
+  link.setAttribute("rel", "noopener noreferrer");
+  link.setAttribute("target", "_blank");
+};
+
+const normalizeImage = (image: Element, baseUrl: string) => {
+  const src = absoluteUrl(image.getAttribute("src") ?? "", baseUrl);
+  if (!src) return image.remove();
+  image.setAttribute("src", src);
+  image.setAttribute("loading", "lazy");
+};
+
 const sanitizeArticleHtml = (html: string, baseUrl: string) => {
-  const sanitized = sanitizeHtml(html, {
-    allowedTags: [
-      "article",
-      "section",
-      "div",
-      "p",
-      "h1",
-      "h2",
-      "h3",
-      "h4",
-      "h5",
-      "h6",
-      "ul",
-      "ol",
-      "li",
-      "blockquote",
-      "pre",
-      "code",
-      "strong",
-      "b",
-      "em",
-      "i",
-      "u",
-      "s",
-      "a",
-      "figure",
-      "figcaption",
-      "img",
-      "table",
-      "thead",
-      "tbody",
-      "tfoot",
-      "tr",
-      "th",
-      "td",
-      "hr",
-      "br",
-      "sup",
-      "sub",
-    ],
-    allowedAttributes: {
-      a: ["href", "title", "rel", "target"],
-      img: ["src", "alt", "title", "width", "height", "loading"],
-      th: ["colspan", "rowspan", "scope"],
-      td: ["colspan", "rowspan"],
-    },
-    allowedSchemes: ["http", "https"],
-    transformTags: {
-      a: (_tagName, attributes) => ({
-        tagName: "a",
-        attribs: {
-          ...(attributes.title ? { title: attributes.title } : {}),
-          href: absoluteUrl(attributes.href ?? "", baseUrl),
-          rel: "noopener noreferrer",
-          target: "_blank",
-        },
-      }),
-      img: (_tagName, attributes) => ({
-        tagName: "img",
-        attribs: {
-          ...(attributes.alt ? { alt: attributes.alt } : {}),
-          ...(attributes.title ? { title: attributes.title } : {}),
-          ...(attributes.width ? { width: attributes.width } : {}),
-          ...(attributes.height ? { height: attributes.height } : {}),
-          src: absoluteUrl(attributes.src ?? "", baseUrl),
-          loading: "lazy",
-        },
-      }),
-    },
-    exclusiveFilter: ({ tag, attribs }) =>
-      (tag === "a" && !attribs.href) || (tag === "img" && !attribs.src),
+  const main = createDOMPurify(new JSDOM("").window).sanitize(html, {
+    ALLOWED_TAGS,
+    ALLOWED_ATTR: Object.values(ALLOWED_ATTRIBUTES).flat(),
+    ALLOW_ARIA_ATTR: false,
+    ALLOW_DATA_ATTR: false,
+    RETURN_DOM: true,
   });
+  if (!main) return "";
 
-  const dom = new JSDOM(`<main>${sanitized}</main>`);
-  const blocks = Array.from(
-    dom.window.document.querySelectorAll(BLOCK_SELECTOR),
-  ).filter((element) => !element.querySelector(BLOCK_SELECTOR));
-  blocks.forEach((element, index) => {
-    element.setAttribute("data-uxie-block-id", `block-${index + 1}`);
-  });
+  main.querySelectorAll("*").forEach(removeUnlistedAttributes);
+  main.querySelectorAll("a").forEach((link) => normalizeLink(link, baseUrl));
+  main
+    .querySelectorAll("img")
+    .forEach((image) => normalizeImage(image, baseUrl));
 
-  return dom.window.document.querySelector("main")?.innerHTML ?? "";
+  Array.from(main.querySelectorAll(BLOCK_SELECTOR))
+    .filter((element) => !element.querySelector(BLOCK_SELECTOR))
+    .forEach((element, index) => {
+      element.setAttribute("data-uxie-block-id", `block-${index + 1}`);
+    });
+
+  return main.innerHTML;
 };
 
 export type ExtractedArticle = {

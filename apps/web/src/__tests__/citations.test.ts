@@ -169,11 +169,14 @@ function renderCited(content: string, citations: Map<number, RetrievedChunk>) {
           content,
           citations,
           renderMarkdown: (text, options) =>
-            createElement(ReactMarkdown, {
-              children: text,
-              remarkPlugins: options?.remarkPlugins,
-              components: options?.components,
-            }),
+            createElement(
+              ReactMarkdown,
+              {
+                remarkPlugins: options?.remarkPlugins,
+                components: options?.components,
+              },
+              text,
+            ),
         }),
       ),
     ),

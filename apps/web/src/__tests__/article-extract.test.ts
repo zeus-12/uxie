@@ -42,4 +42,22 @@ describe("extractArticle", () => {
     expect(article.contentHtml).not.toContain("<script");
     expect(article.contentHash).toMatch(/^[a-f0-9]{64}$/);
   });
+
+  it("drops unsafe urls and attributes that are not allowed on a tag", () => {
+    const { contentHtml } = extractArticle({
+      html: articleHtml.replace(
+        "a relative link</a>",
+        `a relative link</a>
+        <a href="javascript:alert(1)">script link</a>
+        <img src="data:image/svg+xml,<svg onload=alert(1)>" alt="data image" />
+        <em href="/x" width="9" style="color:red">emphasis</em>
+        <svg><a xlink:href="javascript:alert(1)">svg link</a></svg>
+        <iframe src="https://example.com/embed"></iframe>`,
+      ),
+      url: "https://example.com/original",
+    });
+
+    expect(contentHtml).toContain("<em>emphasis</em>");
+    expect(contentHtml).not.toMatch(/javascript:|data:image|<svg|<iframe/);
+  });
 });
