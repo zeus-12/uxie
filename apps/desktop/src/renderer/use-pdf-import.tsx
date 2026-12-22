@@ -102,11 +102,14 @@ export function usePdfImport({
     }
   }
 
-  async function pick(): Promise<PickedPdf | null> {
+  async function whilePicking<T>(read: () => Promise<T>): Promise<T | null> {
     if (picking.current) return null;
     picking.current = true;
     try {
-      return await window.uxieAPI.pickPdf();
+      return await read();
+    } catch (e) {
+      toast.error(message(e));
+      return null;
     } finally {
       picking.current = false;
     }
@@ -114,13 +117,9 @@ export function usePdfImport({
 
   async function browse() {
     if (taking.current) return;
-    try {
-      const picked = await pick();
-      if (picked) await (reviewing.current ? load(picked) : review(picked));
-      else await reviewOpenedPdf();
-    } catch (e) {
-      setError(message(e));
-    }
+    const picked = await whilePicking(() => window.uxieAPI.pickPdf());
+    if (picked) await (reviewing.current ? load(picked) : review(picked));
+    else await reviewOpenedPdf();
   }
 
   function removeFile() {
@@ -128,14 +127,8 @@ export function usePdfImport({
     void reviewOpenedPdf();
   }
 
-  async function start() {
-    if (reviewing.current || taking.current) return;
-    const picked = await pick().catch((e) => {
-      toast.error(message(e));
-      return null;
-    });
-    if (picked) await review(picked);
-    else await reviewOpenedPdf();
+  function start() {
+    if (!reviewing.current) void browse();
   }
 
   async function review(picked: PickedPdf) {
@@ -154,11 +147,7 @@ export function usePdfImport({
   }
 
   async function reviewOpenedPdf() {
-    if (picking.current) return;
-    if (current.current) {
-      toast.info("The other PDF will open after this one.");
-      return;
-    }
+    if (picking.current || current.current) return;
     if (taking.current) {
       openedWhileTaking.current = true;
       return;
@@ -174,8 +163,13 @@ export function usePdfImport({
     }
   }
 
-  const onPdfOpened = useRef(reviewOpenedPdf);
-  onPdfOpened.current = reviewOpenedPdf;
+  async function handlePdfOpened() {
+    if (current.current) toast.info("The other PDF will open after this one.");
+    else await reviewOpenedPdf();
+  }
+
+  const onPdfOpened = useRef(handlePdfOpened);
+  onPdfOpened.current = handlePdfOpened;
   useEffect(() => {
     void onPdfOpened.current();
     return window.uxieAPI.onPdfOpened(() => void onPdfOpened.current());
@@ -186,13 +180,14 @@ export function usePdfImport({
       setError("Only PDF files can be imported.");
       return;
     }
-    if (taking.current || picking.current) return;
-    picking.current = true;
-    const bytes = await file.arrayBuffer().finally(() => {
-      picking.current = false;
-    });
-    const dropped = { name: file.name, bytes: new Uint8Array(bytes) };
-    await (reviewing.current ? load(dropped) : review(dropped));
+    if (taking.current) return;
+    const bytes = await whilePicking(() => file.arrayBuffer());
+    const cancelled = !reviewing.current;
+    if (bytes && !cancelled) {
+      await load({ name: file.name, bytes: new Uint8Array(bytes) });
+    } else {
+      await reviewOpenedPdf();
+    }
   }
 
   async function confirm() {

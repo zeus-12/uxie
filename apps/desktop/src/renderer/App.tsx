@@ -43,7 +43,7 @@ export default function App() {
       ) : (
         <Library
           revision={libraryRevision}
-          onAdd={() => void pdfImport.start()}
+          onAdd={pdfImport.start}
           onOpen={(id) => setView({ name: "reader", id })}
           onSettings={() => setSettingsOpen(true)}
         />

@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Cut a release with a single version input:
-#   pnpm release 0.1.1
-# Bumps apps/desktop/package.json, commits, tags v0.1.1, and pushes branch + tag.
-# Pushing the tag is what triggers the GitHub Actions release build; the script then
-# waits for that build and points the Homebrew cask at the new DMG.
 set -euo pipefail
 
 if [ $# -ne 1 ]; then

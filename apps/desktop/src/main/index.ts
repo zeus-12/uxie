@@ -200,7 +200,7 @@ function showMainWindow() {
 }
 
 function openInBrowser(url: string) {
-  if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+  if (/^(https?:\/\/|mailto:)/.test(url)) void shell.openExternal(url);
 }
 
 function createMainWindow(): BrowserWindow {

@@ -28,11 +28,15 @@ while :; do
   if digest="$(gh api "repos/$repo/releases/tags/$tag" \
     --jq ".assets[] | select(.name == \"$asset\") | .digest" 2>"$errors")"; then
     [ -z "$digest" ] || break
-  elif ! grep -q "HTTP 404" "$errors"; then
+    looked_up=1
+  elif grep -q "HTTP 404" "$errors"; then
+    looked_up=1
+  else
+    looked_up=""
     cat "$errors" >&2
   fi
 
-  if [ -n "$finished" ]; then
+  if [ -n "$finished" ] && [ -n "$looked_up" ]; then
     echo "release build for $tag succeeded but $asset isn't on the release — cask not touched" >&2
     exit 1
   fi
@@ -41,7 +45,6 @@ while :; do
     --json conclusion --jq '.[0].conclusion // ""')" || conclusion=""
   if [ "$conclusion" = "success" ]; then
     finished=1
-    continue
   elif [ -n "$conclusion" ]; then
     echo "release build for $tag finished with '$conclusion' — cask not touched" >&2
     exit 1
