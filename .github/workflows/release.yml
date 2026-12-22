@@ -1,21 +1,12 @@
 name: Release
 
-# How to cut a release:
-#   1. From main: `pnpm release 0.1.1` (bumps apps/desktop, commits, tags, pushes).
-#   The tag push triggers this workflow, builds the macOS DMG, and publishes a
-#   GitHub Release with it attached.
-#
-# You can also trigger a manual *test* build from the Actions tab
-# (workflow_dispatch). Manual runs build the DMG and attach it as a run
-# artifact, but do NOT publish a release.
-
+# A manual run builds the DMG as an artifact without publishing a release.
 on:
   push:
     tags:
-      - "v*"
+      - "v[0-9]+.[0-9]+.[0-9]+"
   workflow_dispatch:
 
-# Cancel an in-flight run if a newer one starts for the same ref.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: true
@@ -24,23 +15,46 @@ permissions:
   contents: write # required to create the GitHub Release
 
 jobs:
-  build:
-    name: Build (arm64)
-    # Apple Silicon only, matching the local dev target.
-    runs-on: macos-14
+  validate:
+    name: Validate
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      # No `version:` here on purpose — the root package.json's
-      # `packageManager: pnpm@9.14.2` is the single source of truth. Setting
-      # both makes action-setup fail with "Multiple versions of pnpm specified".
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+  build:
+    name: Build (arm64)
+    needs: validate
+    # Apple Silicon only, matching the local dev target.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      # No `version:`: action-setup fails when package.json's `packageManager` sets one too.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
           cache: pnpm
 
       - name: Install dependencies
@@ -61,14 +75,22 @@ jobs:
       - name: Build app bundle
         run: pnpm --filter @uxie/desktop exec electron-vite build
 
+      # electron-builder only signs with identities macOS trusts, and this cert is self-signed.
+      - name: Trust the signing certificate
+        run: >
+          sudo security add-trusted-cert -d -p codeSign
+          -k /Library/Keychains/System.keychain apps/desktop/build/uxie-signing.cer
+
       - name: Package DMG
         env:
-          # No Apple Developer ID yet — build unsigned rather than letting
-          # electron-builder hunt for (and fail on) a signing identity.
-          CSC_IDENTITY_AUTO_DISCOVERY: false
+          CSC_LINK: ${{ secrets.UXIE_SIGNING_P12 }}
+          CSC_KEY_PASSWORD: ${{ secrets.UXIE_SIGNING_P12_PASSWORD }}
         run: >
           pnpm --filter @uxie/desktop exec electron-builder
           --mac dmg --arm64 --publish never
+
+      - name: Verify the app inside the DMG
+        run: bash scripts/verify-dmg.sh apps/desktop/dist/*.dmg
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4

@@ -15,58 +15,31 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@ai-sdk/openai-compatible':
-        specifier: ^3.0.7
-        version: 3.0.7(zod@4.3.5)
-      '@paralleldrive/cuid2':
-        specifier: ^2.2.2
-        version: 2.2.2
-      '@shadcn/react':
-        specifier: ^0.2.1
-        version: 0.2.1(@types/react@18.3.31)(react@18.3.1)
-      '@uxie/shared':
-        specifier: workspace:*
-        version: link:../../shared
-      ai:
-        specifier: ^7.0.22
-        version: 7.0.22(zod@4.3.5)
       better-sqlite3:
         specifier: ^12.11.1
         version: 12.11.1
       drizzle-orm:
         specifier: ^0.44.6
         version: 0.44.7(@opentelemetry/api@1.9.0)(@prisma/client@5.11.0(prisma@5.11.0))(@types/better-sqlite3@7.6.13)(better-sqlite3@12.11.1)(prisma@5.11.0)
-      lucide-react:
-        specifier: ^0.563.0
-        version: 0.563.0(react@18.3.1)
-      pdf-lib:
-        specifier: ^1.17.1
-        version: 1.17.1
       pdfjs-dist:
         specifier: 2.16.105
         version: 2.16.105
-      radix-ui:
-        specifier: ^1.6.2
-        version: 1.6.2(@types/react-dom@18.3.7(@types/react@18.3.31))(@types/react@18.3.31)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      react-markdown:
-        specifier: ^9.0.0
-        version: 9.0.0(@types/react@18.3.31)(react@18.3.1)
-      react-pdf-highlighter:
-        specifier: ^6.1.0
-        version: 6.1.0(patch_hash=4cipjeysn44b27cfblkuprxd4i)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      react-virtuoso:
-        specifier: ^4.18.10
-        version: 4.18.10(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       sqlite-vec:
         specifier: ^0.1.6
         version: 0.1.9
-      zod:
-        specifier: ^4.1.13
-        version: 4.3.5
     devDependencies:
+      '@ai-sdk/openai-compatible':
+        specifier: ^3.0.7
+        version: 3.0.7(zod@4.3.5)
       '@electron/rebuild':
         specifier: ^4.0.1
         version: 4.2.0
+      '@paralleldrive/cuid2':
+        specifier: ^2.2.2
+        version: 2.2.2
+      '@shadcn/react':
+        specifier: ^0.2.1
+        version: 0.2.1(@types/react@18.3.31)(react@18.3.1)
       '@tailwindcss/postcss':
         specifier: ^4
         version: 4.3.2
@@ -85,9 +58,15 @@ importers:
       '@types/react-dom':
         specifier: ^18.3.1
         version: 18.3.7(@types/react@18.3.31)
+      '@uxie/shared':
+        specifier: workspace:*
+        version: link:../../shared
       '@vitejs/plugin-react':
         specifier: ^4
         version: 4.7.0(vite@6.4.3(@types/node@22.20.1)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.46.0)(tsx@4.23.0))
+      ai:
+        specifier: ^7.0.22
+        version: 7.0.22(zod@4.3.5)
       autoprefixer:
         specifier: ^10
         version: 10.4.16(postcss@8.5.6)
@@ -103,15 +82,33 @@ importers:
       electron-vite:
         specifier: ^3
         version: 3.1.0(vite@6.4.3(@types/node@22.20.1)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.46.0)(tsx@4.23.0))
+      lucide-react:
+        specifier: ^0.563.0
+        version: 0.563.0(react@18.3.1)
+      pdf-lib:
+        specifier: ^1.17.1
+        version: 1.17.1
       postcss:
         specifier: ^8
         version: 8.5.6
+      radix-ui:
+        specifier: ^1.6.2
+        version: 1.6.2(@types/react-dom@18.3.7(@types/react@18.3.31))(@types/react@18.3.31)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react:
         specifier: ^18.3.1
         version: 18.3.1
       react-dom:
         specifier: ^18.3.1
         version: 18.3.1(react@18.3.1)
+      react-markdown:
+        specifier: ^9.0.0
+        version: 9.0.0(@types/react@18.3.31)(react@18.3.1)
+      react-pdf-highlighter:
+        specifier: ^6.1.0
+        version: 6.1.0(patch_hash=4cipjeysn44b27cfblkuprxd4i)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      react-virtuoso:
+        specifier: ^4.18.10
+        version: 4.18.10(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       tailwindcss:
         specifier: ^4
         version: 4.3.2
@@ -124,6 +121,9 @@ importers:
       vitest:
         specifier: ^4.1.0
         version: 4.1.10(@opentelemetry/api@1.9.0)(@types/node@22.20.1)(happy-dom@20.11.0)(jsdom@30.0.1(@noble/hashes@2.2.0))(vite@6.4.3(@types/node@22.20.1)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.46.0)(tsx@4.23.0))
+      zod:
+        specifier: ^4.1.13
+        version: 4.3.5
 
   apps/web:
     dependencies:

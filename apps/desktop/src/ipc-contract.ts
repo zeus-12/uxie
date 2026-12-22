@@ -74,10 +74,19 @@ export type FileExportResult =
   | { status: "exported" }
   | { status: "failed"; message: string };
 
+export type UpdateCheck =
+  | { status: "available"; version: string; url: string }
+  | { status: "current" }
+  | { status: "failed" };
+
 export interface PickedPdf {
   name: string;
   bytes: Uint8Array;
 }
+
+export type OpenedPdf =
+  | { status: "opened"; pdf: PickedPdf }
+  | { status: "failed"; name: string };
 
 export interface EmbeddedChunk extends PdfChunk {
   embedding: number[];
@@ -87,7 +96,11 @@ export interface EmbeddedChunk extends PdfChunk {
 export interface IpcInvokeContract {
   "app:info": { args: []; result: AppInfo };
 
+  "updates:check": { args: []; result: UpdateCheck };
+
   "documents:pickPdf": { args: []; result: PickedPdf | null };
+  /** The next PDF opened from outside the window (Finder, Dock, File menu). */
+  "documents:takeOpenedPdf": { args: []; result: OpenedPdf | null };
   "documents:import": {
     args: [name: string, bytes: Uint8Array];
     result: Document;
@@ -133,6 +146,8 @@ export interface IpcInvokeContract {
     result: void;
   };
 
+  /** True once after Settings was asked for from the menu. */
+  "settings:takeOpenRequest": { args: []; result: boolean };
   "settings:get": { args: []; result: Settings };
   "settings:set": { args: [settings: Settings]; result: void };
 
@@ -202,12 +217,17 @@ export interface IpcEventContract {
   "chat:error": [streamId: string, message: string];
   "chat:retrieve": [reqId: string, docId: string, question: string];
   "view:zoom": [direction: ZoomDirection];
+  "documents:pdfOpened": [];
+  "settings:open": [];
 }
 
 export const API_INVOKE = {
   getAppInfo: "app:info",
 
+  checkForUpdate: "updates:check",
+
   pickPdf: "documents:pickPdf",
+  takeOpenedPdf: "documents:takeOpenedPdf",
   importDocument: "documents:import",
   listDocuments: "documents:list",
   getDocument: "documents:get",
@@ -225,6 +245,7 @@ export const API_INVOKE = {
   deleteHighlight: "highlights:delete",
   updateAreaHighlight: "highlights:updateArea",
 
+  takeSettingsRequest: "settings:takeOpenRequest",
   getSettings: "settings:get",
   setSettings: "settings:set",
 
@@ -264,6 +285,8 @@ export const API_EVENTS = {
   onChatError: "chat:error",
   onChatRetrieve: "chat:retrieve",
   onViewZoom: "view:zoom",
+  onPdfOpened: "documents:pdfOpened",
+  onOpenSettings: "settings:open",
 } as const satisfies Record<string, keyof IpcEventContract>;
 
 /** The renderer-facing API, derived method-by-method from the maps above.
