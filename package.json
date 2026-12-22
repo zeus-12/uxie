@@ -12,8 +12,7 @@
     "lint": "pnpm --filter @uxie/web lint",
     "format": "prettier --write . --ignore-path .prettierignore",
     "format:check": "prettier --check . --ignore-path .prettierignore",
-    "release": "bash scripts/release.sh",
-    "bump-cask": "bash scripts/bump-cask.sh"
+    "release": "bash scripts/release.sh"
   },
   "pnpm": {
     "patchedDependencies": {

@@ -87,7 +87,16 @@ jobs:
       - name: Build app bundle
         run: pnpm --filter @uxie/desktop exec electron-vite build
 
+      # electron-builder only signs with identities macOS trusts, and this cert is self-signed.
+      - name: Trust the signing certificate
+        run: >
+          sudo security add-trusted-cert -d -p codeSign
+          -k /Library/Keychains/System.keychain apps/desktop/build/uxie-signing.cer
+
       - name: Package DMG
+        env:
+          CSC_LINK: ${{ secrets.UXIE_SIGNING_P12 }}
+          CSC_KEY_PASSWORD: ${{ secrets.UXIE_SIGNING_P12_PASSWORD }}
         run: >
           pnpm --filter @uxie/desktop exec electron-builder
           --mac dmg --arm64 --publish never

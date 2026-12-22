@@ -19,8 +19,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "rebuild": "electron-rebuild -f -w better-sqlite3",
-    "pack": "electron-rebuild -f -w better-sqlite3 && electron-vite build && electron-builder --mac dir",
-    "pack:dmg": "electron-rebuild -f -w better-sqlite3 && electron-vite build && electron-builder --mac dmg"
+    "pack": "electron-rebuild -f -w better-sqlite3 && electron-vite build && electron-builder --mac dir -c.mac.identity=-",
+    "pack:dmg": "electron-rebuild -f -w better-sqlite3 && electron-vite build && electron-builder --mac dmg -c.mac.identity=-"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",

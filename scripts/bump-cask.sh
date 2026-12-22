@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if [ $# -ne 1 ]; then
-  echo "usage: pnpm bump-cask <version>   e.g. pnpm bump-cask 0.2.0" >&2
+  echo "usage: bash scripts/bump-cask.sh <version>   e.g. 0.2.0" >&2
   exit 1
 fi
 
@@ -36,7 +36,7 @@ while :; do
   fi
 
   if [ "$waited" -ge "$timeout_seconds" ]; then
-    echo "gave up after $((timeout_seconds / 60))m — rerun: pnpm bump-cask $v" >&2
+    echo "gave up after $((timeout_seconds / 60))m — rerun: bash scripts/bump-cask.sh $v" >&2
     exit 1
   fi
   sleep "$poll_seconds"

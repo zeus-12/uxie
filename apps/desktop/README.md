@@ -123,7 +123,10 @@ Run via `pnpm --filter @uxie/desktop <script>`:
   can't be opened from inside the asar.
 - `npmRebuild: false` — native modules are rebuilt explicitly, since electron-builder's own
   rebuild path is flaky under pnpm.
-- The app is ad-hoc signed. Without that, macOS reports a downloaded copy as damaged.
+- Releases are signed with a self-signed "Uxie Signing" certificate, so keychain access survives
+  updates. CI signs with the `UXIE_SIGNING_P12` secrets and trusts `build/uxie-signing.cer`. It isn't
+  an Apple Developer ID, so Gatekeeper still blocks a downloaded copy until quarantine is cleared.
+- `pack` and `pack:dmg` sign ad hoc, so they work without the certificate.
 
 `bash scripts/verify-dmg.sh <dmg>` checks the signature and that the packaged app opens its
 window. CI runs it before publishing.
@@ -136,7 +139,7 @@ pnpm release 0.2.0
 
 That bumps the version, tags it and pushes. CI typechecks, tests, builds the DMG and publishes the
 GitHub Release; the script then points the cask in `zeus-12/homebrew-uxie` at it. If only the last
-step fails, rerun `pnpm bump-cask 0.2.0`.
+step fails, rerun `bash scripts/bump-cask.sh 0.2.0`.
 
 The app checks GitHub for a newer release on launch and links to it. It can't install updates
 itself without an Apple Developer ID.

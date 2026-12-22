@@ -28,10 +28,11 @@ fileAssociations:
     name: PDF document
     role: Viewer
     rank: Alternate
+forceCodeSigning: true
 mac:
   icon: build/icon.icns
-  # Ad-hoc: with no signature at all, macOS reports the downloaded app as damaged.
-  identity: "-"
+  # Self-signed: a stable identity keeps keychain access across updates, unlike ad-hoc.
+  identity: Uxie Signing
   hardenedRuntime: false
   target:
     - dmg

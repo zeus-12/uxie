@@ -107,16 +107,12 @@ Then follow whichever app you want to run:
 ## Releasing the desktop app
 
 ```bash
-pnpm release 0.1.1
+pnpm release 0.2.0
 ```
 
-Bumps `apps/desktop/package.json`, commits, tags `v0.1.1`, pushes. The tag push triggers
-`.github/workflows/release.yml`, which builds an **unsigned arm64 DMG** on `macos-14` and
-publishes a GitHub Release. Releases must be cut from a clean `main`; the workflow refuses
-to publish a tag that isn't an ancestor of `main`.
-
-Because the DMG is unsigned, first launch needs right-click → Open (or
-`xattr -dr com.apple.quarantine /Applications/Uxie.app`).
+One command, from a clean `main`: it bumps the version, tags and pushes. CI then typechecks, tests,
+builds the DMG, checks that the app in it starts, and publishes a GitHub Release. The command waits
+for that and updates the Homebrew cask in [homebrew-uxie](https://github.com/zeus-12/homebrew-uxie).
 
 ## Contributing
 
