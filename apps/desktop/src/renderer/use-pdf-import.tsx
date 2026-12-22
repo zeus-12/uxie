@@ -113,12 +113,19 @@ export function usePdfImport({
   }
 
   async function browse() {
+    if (taking.current) return;
     try {
       const picked = await pick();
       if (picked) await load(picked);
+      else await reviewOpenedPdf();
     } catch (e) {
       setError(message(e));
     }
+  }
+
+  function removeFile() {
+    clear();
+    void reviewOpenedPdf();
   }
 
   async function start() {
@@ -149,7 +156,11 @@ export function usePdfImport({
   }
 
   async function reviewOpenedPdf() {
-    if (reviewing.current || picking.current) return;
+    if (picking.current) return;
+    if (current.current) {
+      toast.info("The other PDF will open after this one.");
+      return;
+    }
     if (taking.current) {
       openedWhileTaking.current = true;
       return;
@@ -177,10 +188,12 @@ export function usePdfImport({
       setError("Only PDF files can be imported.");
       return;
     }
-    await load({
-      name: file.name,
-      bytes: new Uint8Array(await file.arrayBuffer()),
+    if (taking.current || picking.current) return;
+    picking.current = true;
+    const bytes = await file.arrayBuffer().finally(() => {
+      picking.current = false;
     });
+    await load({ name: file.name, bytes: new Uint8Array(bytes) });
   }
 
   async function confirm() {
@@ -235,7 +248,7 @@ export function usePdfImport({
       error={error}
       onBrowse={browse}
       onDropFile={(file) => void dropFile(file)}
-      onClear={clear}
+      onClear={removeFile}
       onImport={confirm}
       onCancel={cancel}
     />

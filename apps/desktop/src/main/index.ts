@@ -283,5 +283,6 @@ if (app.requestSingleInstanceLock()) {
     app.exit(1);
   });
 } else {
+  console.error("[uxie] another Uxie is already running, quitting this one");
   app.quit();
 }

@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Point the Homebrew cask in zeus-12/homebrew-uxie at a published release:
-#   pnpm bump-cask 0.2.0
-# Waits for CI to attach the DMG, so it's safe to run straight after pushing the tag.
-# Uses your local `gh` login — no token lives in CI for this.
+# Runs locally with your `gh` login because CI has no token for the tap.
 set -euo pipefail
 
 if [ $# -ne 1 ]; then
@@ -19,6 +16,7 @@ asset="Uxie-$v-arm64.dmg"
 poll_seconds=20
 timeout_seconds=$((40 * 60))
 
+commit="$(gh api "repos/$repo/commits/$tag" --jq .sha)"
 digest=""
 waited=0
 echo "waiting for $asset on ${tag}…"
@@ -30,7 +28,7 @@ while :; do
     break
   fi
 
-  conclusion="$(gh run list --repo "$repo" --workflow release.yml --branch "$tag" \
+  conclusion="$(gh run list --repo "$repo" --workflow release.yml --branch "$tag" --commit "$commit" \
     --json conclusion --jq '.[0].conclusion' 2>/dev/null || true)"
   if [ -n "$conclusion" ] && [ "$conclusion" != "success" ]; then
     echo "release build for $tag finished with '$conclusion' — cask not touched" >&2
@@ -59,9 +57,10 @@ gh repo clone "$tap" "$work" -- --depth 1 --quiet
 
 sed -i '' -E "s|^  version \".*\"$|  version \"$v\"|" "$work/$cask"
 sed -i '' -E "s|^  sha256 \".*\"$|  sha256 \"$sha\"|" "$work/$cask"
-# A sed that matches nothing is silent; without these the cask would keep the old DMG.
-grep -q "^  version \"$v\"$" "$work/$cask"
-grep -q "^  sha256 \"$sha\"$" "$work/$cask"
+if ! grep -q "^  version \"$v\"$" "$work/$cask" || ! grep -q "^  sha256 \"$sha\"$" "$work/$cask"; then
+  echo "couldn't find the version and sha256 lines in $cask — cask not touched" >&2
+  exit 1
+fi
 
 if git -C "$work" diff --quiet; then
   echo "cask already at $v"
