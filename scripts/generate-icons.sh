@@ -3,7 +3,7 @@
 #   shared/assets/brand/
 #     logo.svg      full logo (mark + wordmark), theme-adaptive
 #     favicon.svg   circular badge, theme-adaptive (blue on light tabs, white on dark)
-#     app-icon.svg        full logo on a white rounded tile (macOS dock icon)
+#     app-icon.svg        the mark without the wordmark, on a white rounded tile (macOS dock icon)
 #     dmg-background.svg  installer window background
 #
 # Outputs:
