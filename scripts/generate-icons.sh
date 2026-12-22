@@ -21,15 +21,12 @@ BUILD="$ROOT/apps/desktop/build"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-# 1) Ship the vector sources the web app serves statically.
 cp "$BRAND/logo.svg"    "$PUB/logo.svg"
 cp "$BRAND/favicon.svg" "$PUB/favicon.svg"
 
-# 2) Rasters rendered from those vectors.
 rsvg-convert -w 256 -h 256 "$BRAND/favicon.svg" -o "$TMP/fav.png"   # light variant of the badge
 rsvg-convert -w 1024        "$BRAND/logo.svg"    -o "$TMP/logo.png"  # full logo, transparent
 
-# 3) macOS .icns and the DMG window background.
 mkdir -p "$TMP/icon.iconset"
 gen() { rsvg-convert -w "$1" -h "$1" "$BRAND/app-icon.svg" -o "$TMP/icon.iconset/$2"; }
 gen 16 icon_16x16.png;    gen 32 icon_16x16@2x.png
@@ -42,7 +39,6 @@ rsvg-convert -w 1024 -h 1024 "$BRAND/app-icon.svg" -o "$BUILD/icon.png"
 rsvg-convert "$BRAND/dmg-background.svg" -o "$BUILD/dmg-background.png"
 rsvg-convert --zoom 2 "$BRAND/dmg-background.svg" -o "$BUILD/dmg-background@2x.png"
 
-# 4) favicon.ico + opaque app tiles (apple-touch / PWA) via Pillow.
 python3 - "$TMP" "$PUB" <<'PY'
 import sys
 from PIL import Image

@@ -52,7 +52,7 @@ export async function checkForUpdateFromMenu(): Promise<void> {
       : {
           type: "warning",
           message: "Couldn't check for updates",
-          detail: "GitHub couldn't be reached. Try again later.",
+          detail: "Try again later.",
         },
   );
 }

@@ -7,7 +7,8 @@ import {
 import { ocrPdf, type OcrProgress } from "@uxie/shared/lib/ocr";
 import type { Document } from "@uxie/shared/schema";
 import type { PickedPdf } from "../ipc-contract";
-import { previewPdf } from "./pdf-cover";
+import { toast } from "@uxie/shared/components/ui/sonner";
+import { generateCover, previewPdf } from "./pdf-cover";
 
 interface Pending {
   picked: PickedPdf;
@@ -34,10 +35,18 @@ async function applyOcr(
   return result === file ? bytes : new Uint8Array(await result.arrayBuffer());
 }
 
-export function usePdfImport(
-  onImported: (doc: Document, cover: Uint8Array | null) => void,
-  onOpenFailed: (message: string) => void,
-) {
+async function saveCover(id: string, preview: Uint8Array | null) {
+  const png = preview ?? (await generateCover(id));
+  if (png) await window.uxieAPI.setDocumentCover(id, png);
+}
+
+export function usePdfImport({
+  onImported,
+  onCoverSaved,
+}: {
+  onImported: (doc: Document) => void;
+  onCoverSaved: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [phase, setPhase] = useState<ImportPhase>({ kind: "review" });
@@ -113,7 +122,11 @@ export function usePdfImport(
   }
 
   async function start() {
-    const picked = await pick();
+    if (reviewing.current || taking.current) return;
+    const picked = await pick().catch((e) => {
+      toast.error(message(e));
+      return null;
+    });
     if (picked) await review(picked);
     else await reviewOpenedPdf();
   }
@@ -130,7 +143,7 @@ export function usePdfImport(
     try {
       return await window.uxieAPI.takeOpenedPdf();
     } catch (e) {
-      onOpenFailed(message(e));
+      toast.error(message(e));
       return takeOpenedPdf();
     }
   }
@@ -195,7 +208,10 @@ export function usePdfImport(
         bytes,
       );
       close();
-      onImported(doc, pending.cover);
+      onImported(doc);
+      saveCover(doc.id, pending.cover).then(onCoverSaved, (e: unknown) =>
+        console.error("[cover] saving failed:", e),
+      );
     } catch (e) {
       if (controller.signal.aborted) return;
       setError(message(e));

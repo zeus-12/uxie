@@ -5,14 +5,17 @@ import { Skeleton } from "@uxie/shared/components/ui/skeleton";
 import { AddDocCard } from "@uxie/shared/components/workspace/add-doc-card";
 import { DocCard } from "@uxie/shared/components/workspace/doc-card";
 import type { Document } from "@uxie/shared/schema";
-import { usePdfImport } from "./use-pdf-import";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function Library({
+  revision,
+  onAdd,
   onOpen,
   onSettings,
 }: {
+  revision: number;
+  onAdd: () => void;
   onOpen: (id: string) => void;
   onSettings: () => void;
 }) {
@@ -30,39 +33,7 @@ export function Library({
       .catch((e) => setError(message(e)));
   }, []);
 
-  useEffect(refresh, [refresh]);
-
-  const pdfImport = usePdfImport((doc, cover) => {
-    refresh();
-    void (cover ? saveCover(doc.id, cover) : generateCoverFor(doc.id));
-  }, setError);
-
-  async function saveCover(id: string, png: Uint8Array) {
-    try {
-      await window.uxieAPI.setDocumentCover(id, png);
-      refresh();
-    } catch (e) {
-      console.error("[cover] saving failed:", e);
-    }
-  }
-
-  // Best-effort thumbnail: the card falls back to the file icon if this fails,
-  // and the cover only appears once the PNG is actually written to disk.
-  async function generateCoverFor(id: string) {
-    try {
-      const { generateCover } = await import("./pdf-cover");
-      const png = await generateCover(id);
-      if (!png) {
-        console.warn(`[cover] no PNG produced for ${id}`);
-        return;
-      }
-      console.log(`[cover] generated ${png.byteLength} bytes for ${id}`);
-      await window.uxieAPI.setDocumentCover(id, png);
-      refresh();
-    } catch (e) {
-      console.error("[cover] generation failed:", e);
-    }
-  }
+  useEffect(refresh, [refresh, revision]);
 
   async function onDelete(id: string) {
     try {
@@ -75,7 +46,6 @@ export function Library({
 
   return (
     <div className="min-h-full">
-      {pdfImport.dialog}
       <div className="app-drag h-11 w-full" />
       {docs === null && !error ? (
         <LibrarySkeleton />
@@ -140,13 +110,7 @@ export function Library({
                   )}
 
                   <div className="grid grid-cols-1 gap-2 xs:grid-cols-2 sm:gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-4 xl:gap-3">
-                    {!searching && (
-                      <AddDocCard
-                        onClick={() =>
-                          pdfImport.start().catch((e) => setError(message(e)))
-                        }
-                      />
-                    )}
+                    {!searching && <AddDocCard onClick={onAdd} />}
                     {filtered.map((doc) => (
                       <DocCard
                         key={doc.id}

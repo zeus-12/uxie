@@ -142,6 +142,8 @@ export interface IpcInvokeContract {
     result: void;
   };
 
+  /** True once after Settings was asked for from the menu. */
+  "settings:takeOpenRequest": { args: []; result: boolean };
   "settings:get": { args: []; result: Settings };
   "settings:set": { args: [settings: Settings]; result: void };
 
@@ -215,9 +217,6 @@ export interface IpcEventContract {
   "settings:open": [];
 }
 
-/** Opens a new window straight on Settings, before the renderer can receive events. */
-export const SETTINGS_HASH = "settings";
-
 export const API_INVOKE = {
   getAppInfo: "app:info",
 
@@ -242,6 +241,7 @@ export const API_INVOKE = {
   deleteHighlight: "highlights:delete",
   updateAreaHighlight: "highlights:updateArea",
 
+  takeSettingsRequest: "settings:takeOpenRequest",
   getSettings: "settings:get",
   setSettings: "settings:set",
 

@@ -14,6 +14,11 @@ fi
 v="${1#v}"   # accept either 0.1.1 or v0.1.1
 tag="v$v"
 
+if [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "version must look like 0.1.1 (the app's update check can't compare anything else)" >&2
+  exit 1
+fi
+
 branch="$(git rev-parse --abbrev-ref HEAD)"
 if [ "$branch" != "main" ]; then
   echo "releases must be cut from main (you are on '$branch')" >&2

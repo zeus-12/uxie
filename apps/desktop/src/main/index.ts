@@ -8,11 +8,7 @@ import {
   shell,
 } from "electron";
 import { join } from "path";
-import {
-  SETTINGS_HASH,
-  type IpcInvokeContract,
-  type ZoomDirection,
-} from "../ipc-contract";
+import type { IpcInvokeContract, ZoomDirection } from "../ipc-contract";
 import {
   addHighlight,
   createDocument,
@@ -71,6 +67,7 @@ protocol.registerSchemesAsPrivileged([PDF_PRIVILEGE]);
 
 let mainWindow: BrowserWindow | null = null;
 let started = false;
+let settingsRequested = false;
 
 const isMac = process.platform === "darwin";
 
@@ -116,6 +113,11 @@ const invokeHandlers: {
   "highlights:updateArea": (id, boundingRect) =>
     updateAreaHighlight(getDb(), id, boundingRect),
 
+  "settings:takeOpenRequest": () => {
+    const requested = settingsRequested;
+    settingsRequested = false;
+    return requested;
+  },
   "settings:get": () => getSettings(),
   "settings:set": (settings) => setSettings(settings),
 
@@ -180,12 +182,9 @@ const zoom = (direction: ZoomDirection) =>
   mainWindow?.webContents.send("view:zoom", direction);
 
 function openSettings() {
-  if (!mainWindow) {
-    mainWindow = createMainWindow(SETTINGS_HASH);
-    return;
-  }
+  settingsRequested = true;
   showMainWindow();
-  mainWindow.webContents.send("settings:open");
+  mainWindow?.webContents.send("settings:open");
 }
 
 function openPdfs(paths: string[]) {
@@ -206,7 +205,11 @@ function showMainWindow() {
   mainWindow.show();
 }
 
-function createMainWindow(hash = ""): BrowserWindow {
+function openInBrowser(url: string) {
+  if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+}
+
+function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
     ...getInitialBounds(),
     minWidth: 900,
@@ -221,20 +224,21 @@ function createMainWindow(hash = ""): BrowserWindow {
   rememberWindowState(win);
 
   if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
-    win.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${hash}`);
+    win.loadURL(process.env.ELECTRON_RENDERER_URL);
   } else {
-    win.loadFile(join(__dirname, "../renderer/index.html"), { hash });
+    win.loadFile(join(__dirname, "../renderer/index.html"));
   }
 
-  // External links open in the user's real browser, not a blank Electron window.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+    openInBrowser(url);
     return { action: "deny" };
   });
 
-  // A file dropped outside a drop zone would otherwise replace the app with that file.
+  // A link, or a file dropped outside a drop zone, would otherwise replace the app.
   win.webContents.on("will-navigate", (event, url) => {
-    if (url !== win.webContents.getURL()) event.preventDefault();
+    if (url === win.webContents.getURL()) return;
+    event.preventDefault();
+    openInBrowser(url);
   });
 
   win.on("closed", () => {
