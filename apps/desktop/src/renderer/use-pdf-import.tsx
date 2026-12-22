@@ -169,9 +169,11 @@ export function usePdfImport({
   }
 
   async function handlePdfOpened() {
-    if (current.current)
+    if (current.current || picking.current) {
       toast.info("Another PDF is waiting. Finish this one first.");
-    else await reviewOpenedPdf();
+    } else {
+      await reviewOpenedPdf();
+    }
   }
 
   const onPdfOpened = useRef(handlePdfOpened);
@@ -187,6 +189,10 @@ export function usePdfImport({
       return;
     }
     if (isOpeningAnother()) return;
+    if (picking.current) {
+      toast.info("Close the file picker before dropping a file.");
+      return;
+    }
     const bytes = await whilePicking(() => file.arrayBuffer());
     const cancelled = !reviewing.current;
     if (bytes && !cancelled) {

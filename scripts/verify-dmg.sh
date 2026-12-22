@@ -31,12 +31,12 @@ port_file="$work/profile/DevToolsActivePort"
 for _ in $(seq 60); do
   kill -0 "$pid" 2>/dev/null || { cat "$work/log" >&2; echo "app exited during startup" >&2; exit 1; }
   if [ -s "$port_file" ] && [ -s "$work/profile/uxie.db" ] &&
-    node "$(dirname "$0")/renderer-text.mjs" "$(head -1 "$port_file")" 2>>"$work/log" | grep -q 'Your library'; then
-    echo "signature valid, app shows its library"
+    node "$(dirname "$0")/renderer-text.mjs" "$(head -1 "$port_file")" 2>>"$work/log" | grep -q 'No files yet'; then
+    echo "signature valid, app loaded an empty library"
     exit 0
   fi
   sleep 1
 done
 cat "$work/log" >&2
-echo "app did not show its library" >&2
+echo "app did not load its library" >&2
 exit 1

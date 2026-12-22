@@ -99,10 +99,7 @@ const invokeHandlers: {
   "documents:exportNotes": (docId, markdown) => exportNotes(docId, markdown),
 
   "highlights:add": (input) => addHighlight(getDb(), input),
-  // Deliberately leaves the screenshot on disk: the same image is embedded in
-  // the user's notes, and deleting the annotation shouldn't blank out something
-  // they wrote around. Files are still bounded — the document's folder takes
-  // them all when it goes.
+  // Leaves the screenshot on disk: the user's notes may embed it.
   "highlights:delete": (id) => deleteHighlight(getDb(), id),
   "highlights:updateArea": (id, boundingRect) =>
     updateAreaHighlight(getDb(), id, boundingRect),

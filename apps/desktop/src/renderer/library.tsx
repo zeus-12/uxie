@@ -57,9 +57,9 @@ export function Library({
                 Your library
               </p>
               <p className="text-muted-foreground">
-                {(docs?.length ?? 0) === 0
-                  ? "No files yet — import a PDF to get started."
-                  : "Here are your files"}
+                {docs?.length === 0 &&
+                  "No files yet — import a PDF to get started."}
+                {docs && docs.length > 0 && "Here are your files"}
               </p>
             </div>
             <div className="app-no-drag flex items-center gap-2">
