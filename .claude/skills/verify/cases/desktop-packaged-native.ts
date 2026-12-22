@@ -65,9 +65,21 @@ try {
   await page.screenshot({ path: `${out}/reader.png` });
   execFileSync("open", ["-a", appPath, pdfB]);
   await dialogBox.getByText(basename(pdfB)).first().waitFor();
-  check("opening a PDF while reading goes to its import review", true);
-  await page.keyboard.press("Escape");
-  await dialogBox.waitFor({ state: "detached" });
+  check("opening a PDF while reading keeps the reader open", (await page.locator(".page[data-page-number]").count()) > 0);
+  execFileSync("open", ["-a", appPath, pdfA]);
+  await page.getByText("The other PDF will open after this one.").waitFor();
+  check("a PDF opened during a review is announced and waits", await dialogBox.getByText(basename(pdfB)).first().isVisible());
+  await dialogBox.getByRole("button", { name: "Import" }).click();
+  await dialogBox.getByText(basename(pdfA)).first().waitFor();
+  await dialogBox.getByRole("button", { name: /remove|clear/i }).click();
+  await dialogBox.getByText(basename(pdfA)).waitFor({ state: "detached" });
+  execFileSync("open", ["-a", appPath, pdfB]);
+  await dialogBox.getByText(basename(pdfB)).first().waitFor();
+  check("a PDF opened while the dialog is empty loads into it", true);
+  await dialogBox.getByRole("button", { name: "Import" }).click();
+  await page.getByText(/^Added ".+" to your library$/).first().waitFor();
+  check("importing while reading confirms it and stays in the reader", (await page.locator(".page[data-page-number]").count()) > 0);
+  await page.screenshot({ path: `${out}/imported-while-reading.png` });
 
   await clickMenu("settings");
   await page.getByRole("heading", { name: "Settings" }).waitFor();
@@ -100,8 +112,15 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 500));
   check("the window can't be navigated away", /index\.html/.test(page.url()), page.url());
 
+  // Playwright waits forever on a page whose navigation was cancelled, so these come last before a new window.
+  await main("const { shell } = require('electron'); globalThis.opened = []; shell.openExternal = async (url) => { opened.push(url); }");
+  await page.evaluate(() => { window.location.href = "https://example.com/"; });
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const opened = await main<string[]>("return globalThis.opened");
+  check("a plain web link opens in the browser", opened.join() === "https://example.com/" && /index\.html/.test(page.url()), opened);
+
   await main("BrowserWindow.getAllWindows()[0].setBounds({ x: 80, y: 90, width: 1111, height: 777 })");
-  await main("BrowserWindow.getAllWindows()[0].close()");
+  await main("const win = BrowserWindow.getAllWindows()[0]; await new Promise((resolve) => { win.once('closed', resolve); win.close(); })");
   await clickMenu("settings");
   await new Promise((resolve) => setTimeout(resolve, 1500));
   page = await desktopPage(cdp);
