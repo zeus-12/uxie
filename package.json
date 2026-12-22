@@ -8,10 +8,12 @@
     "build:web": "pnpm --filter @uxie/web build",
     "build:desktop": "pnpm --filter @uxie/desktop build",
     "typecheck": "pnpm --filter @uxie/web typecheck && pnpm --filter @uxie/desktop typecheck && pnpm --filter @uxie/shared typecheck",
+    "test": "pnpm --filter @uxie/shared test && pnpm --filter @uxie/web test && pnpm --filter @uxie/desktop test",
     "lint": "pnpm --filter @uxie/web lint",
     "format": "prettier --write . --ignore-path .prettierignore",
     "format:check": "prettier --check . --ignore-path .prettierignore",
-    "release": "bash scripts/release.sh"
+    "release": "bash scripts/release.sh",
+    "bump-cask": "bash scripts/bump-cask.sh"
   },
   "pnpm": {
     "patchedDependencies": {

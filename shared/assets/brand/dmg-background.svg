@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 380" width="540" height="380">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dfe9fa"/>
+    </linearGradient>
+  </defs>
+  <rect width="540" height="380" fill="url(#sky)"/>
+  <path d="M236 190h62m-20-20 20 20-20 20" fill="none" stroke="#004AAD" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="270" y="330" text-anchor="middle" font-family="Helvetica Neue, Helvetica, sans-serif" font-size="13" fill="#3d5a85">Drag Uxie into Applications</text>
+</svg>

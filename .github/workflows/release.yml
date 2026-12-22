@@ -1,9 +1,10 @@
 name: Release
 
 # How to cut a release:
-#   1. From main: `pnpm release 0.1.1` (bumps apps/desktop, commits, tags, pushes).
-#   The tag push triggers this workflow, builds the macOS DMG, and publishes a
-#   GitHub Release with it attached.
+#   1. From main: `pnpm release 0.2.0` (bumps apps/desktop, commits, tags, pushes).
+#   The tag push triggers this workflow, which typechecks and tests first, then builds
+#   the macOS DMG and publishes a GitHub Release with it attached. The release script
+#   waits for that and updates the Homebrew cask.
 #
 # You can also trigger a manual *test* build from the Actions tab
 # (workflow_dispatch). Manual runs build the DMG and attach it as a run
@@ -24,10 +25,35 @@ permissions:
   contents: write # required to create the GitHub Release
 
 jobs:
+  validate:
+    name: Validate
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
   build:
     name: Build (arm64)
+    needs: validate
     # Apple Silicon only, matching the local dev target.
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
@@ -40,7 +66,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
 
       - name: Install dependencies
@@ -62,13 +88,12 @@ jobs:
         run: pnpm --filter @uxie/desktop exec electron-vite build
 
       - name: Package DMG
-        env:
-          # No Apple Developer ID yet — build unsigned rather than letting
-          # electron-builder hunt for (and fail on) a signing identity.
-          CSC_IDENTITY_AUTO_DISCOVERY: false
         run: >
           pnpm --filter @uxie/desktop exec electron-builder
           --mac dmg --arm64 --publish never
+
+      - name: Verify the app inside the DMG
+        run: bash scripts/verify-dmg.sh apps/desktop/dist/*.dmg
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4

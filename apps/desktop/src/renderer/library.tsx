@@ -35,7 +35,7 @@ export function Library({
   const pdfImport = usePdfImport((doc, cover) => {
     refresh();
     void (cover ? saveCover(doc.id, cover) : generateCoverFor(doc.id));
-  });
+  }, setError);
 
   async function saveCover(id: string, png: Uint8Array) {
     try {

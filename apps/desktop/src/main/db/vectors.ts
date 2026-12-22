@@ -29,7 +29,10 @@ function existingSchema(sqlite: Database.Database): ExistingSchema | null {
 }
 
 export function initVectorStore(sqlite: Database.Database): boolean {
-  sqliteVec.load(sqlite);
+  // Packaged, the package resolves inside app.asar, where SQLite can't dlopen it.
+  sqlite.loadExtension(
+    sqliteVec.getLoadablePath().replace("app.asar/", "app.asar.unpacked/"),
+  );
 
   // Vectors are derived data: a table of the wrong width or without page numbers is dropped and rebuilt.
   const schema = existingSchema(sqlite);

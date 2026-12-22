@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ImportPdfDialog,
   type ImportPhase,
@@ -36,6 +36,7 @@ async function applyOcr(
 
 export function usePdfImport(
   onImported: (doc: Document, cover: Uint8Array | null) => void,
+  onOpenFailed: (message: string) => void,
 ) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -46,6 +47,9 @@ export function usePdfImport(
   const coverUrl = useRef<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const picking = useRef(false);
+  const reviewing = useRef(false);
+  const taking = useRef(false);
+  const openedWhileTaking = useRef(false);
 
   function clear() {
     if (coverUrl.current) URL.revokeObjectURL(coverUrl.current);
@@ -58,8 +62,10 @@ export function usePdfImport(
   function close() {
     clear();
     abort.current = null;
+    reviewing.current = false;
     setOpen(false);
     setPhase({ kind: "review" });
+    void reviewOpenedPdf();
   }
 
   async function load(picked: PickedPdf) {
@@ -108,12 +114,50 @@ export function usePdfImport(
 
   async function start() {
     const picked = await pick();
-    if (!picked) return;
+    if (picked) await review(picked);
+    else await reviewOpenedPdf();
+  }
+
+  async function review(picked: PickedPdf) {
+    reviewing.current = true;
     setOcr(false);
     setPhase({ kind: "review" });
     setOpen(true);
     await load(picked);
   }
+
+  async function takeOpenedPdf(): Promise<PickedPdf | null> {
+    try {
+      return await window.uxieAPI.takeOpenedPdf();
+    } catch (e) {
+      onOpenFailed(message(e));
+      return takeOpenedPdf();
+    }
+  }
+
+  async function reviewOpenedPdf() {
+    if (reviewing.current || picking.current) return;
+    if (taking.current) {
+      openedWhileTaking.current = true;
+      return;
+    }
+    taking.current = true;
+    const picked = await takeOpenedPdf();
+    taking.current = false;
+    if (picked) {
+      await review(picked);
+    } else if (openedWhileTaking.current) {
+      openedWhileTaking.current = false;
+      await reviewOpenedPdf();
+    }
+  }
+
+  const onPdfOpened = useRef(reviewOpenedPdf);
+  onPdfOpened.current = reviewOpenedPdf;
+  useEffect(() => {
+    void onPdfOpened.current();
+    return window.uxieAPI.onPdfOpened(() => void onPdfOpened.current());
+  }, []);
 
   async function dropFile(file: File) {
     if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {

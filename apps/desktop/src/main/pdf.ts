@@ -159,13 +159,29 @@ export async function migrateDocumentStorage(): Promise<void> {
   }
 }
 
+const PDF_FILTERS = [{ name: "PDF", extensions: ["pdf"] }];
+
 export async function pickPdf(): Promise<PickedPdf | null> {
   const { canceled, filePaths } = await dialog.showOpenDialog({
     properties: ["openFile"],
-    filters: [{ name: "PDF", extensions: ["pdf"] }],
+    filters: PDF_FILTERS,
   });
   if (canceled || !filePaths[0]) return null;
-  return { name: basename(filePaths[0]), bytes: await readFile(filePaths[0]) };
+  return readPdf(filePaths[0]);
+}
+
+export async function pickPdfPaths(): Promise<string[]> {
+  const { filePaths } = await dialog.showOpenDialog({
+    properties: ["openFile", "multiSelections"],
+    filters: PDF_FILTERS,
+  });
+  return filePaths;
+}
+
+export async function readPdf(path: string): Promise<PickedPdf> {
+  const bytes = await readFile(path);
+  app.addRecentDocument(path);
+  return { name: basename(path), bytes };
 }
 
 export async function importPdf(

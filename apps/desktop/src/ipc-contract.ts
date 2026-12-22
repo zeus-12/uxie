@@ -74,6 +74,11 @@ export type FileExportResult =
   | { status: "exported" }
   | { status: "failed"; message: string };
 
+export type UpdateCheck =
+  | { status: "available"; version: string; url: string }
+  | { status: "current" }
+  | { status: "failed" };
+
 export interface PickedPdf {
   name: string;
   bytes: Uint8Array;
@@ -87,7 +92,11 @@ export interface EmbeddedChunk extends PdfChunk {
 export interface IpcInvokeContract {
   "app:info": { args: []; result: AppInfo };
 
+  "updates:check": { args: []; result: UpdateCheck };
+
   "documents:pickPdf": { args: []; result: PickedPdf | null };
+  /** The next PDF opened from outside the window (Finder, Dock, File menu). */
+  "documents:takeOpenedPdf": { args: []; result: PickedPdf | null };
   "documents:import": {
     args: [name: string, bytes: Uint8Array];
     result: Document;
@@ -202,12 +211,20 @@ export interface IpcEventContract {
   "chat:error": [streamId: string, message: string];
   "chat:retrieve": [reqId: string, docId: string, question: string];
   "view:zoom": [direction: ZoomDirection];
+  "documents:pdfOpened": [];
+  "settings:open": [];
 }
+
+/** Opens a new window straight on Settings, before the renderer can receive events. */
+export const SETTINGS_HASH = "settings";
 
 export const API_INVOKE = {
   getAppInfo: "app:info",
 
+  checkForUpdate: "updates:check",
+
   pickPdf: "documents:pickPdf",
+  takeOpenedPdf: "documents:takeOpenedPdf",
   importDocument: "documents:import",
   listDocuments: "documents:list",
   getDocument: "documents:get",
@@ -264,6 +281,8 @@ export const API_EVENTS = {
   onChatError: "chat:error",
   onChatRetrieve: "chat:retrieve",
   onViewZoom: "view:zoom",
+  onPdfOpened: "documents:pdfOpened",
+  onOpenSettings: "settings:open",
 } as const satisfies Record<string, keyof IpcEventContract>;
 
 /** The renderer-facing API, derived method-by-method from the maps above.
