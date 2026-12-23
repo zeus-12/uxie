@@ -1,8 +1,10 @@
 import {
-  isRetiredTheme,
-  LIGHT_PRESET_THEMES,
+  DEFAULT_THEME,
+  MODES,
   parseTheme,
-  PRESET_THEMES,
+  PRESET_TOKENS,
+  PRESETS,
+  serializeTheme,
   THEME_BOOTSTRAP_SCRIPT,
   THEME_STORAGE_KEY,
 } from "@uxie/shared/lib/theme";
@@ -16,10 +18,32 @@ function bootstrap(stored: string | null) {
   return { theme: root.dataset.theme, dark: root.classList.contains("dark") };
 }
 
-describe("theme migration", () => {
+describe("stored theme", () => {
   beforeEach(() => {
     document.documentElement.removeAttribute("data-theme");
     document.documentElement.classList.remove("dark");
+  });
+
+  it("reads back every mode and preset", () => {
+    for (const preset of PRESETS) {
+      for (const mode of MODES) {
+        const theme = { mode, preset };
+        expect(parseTheme(serializeTheme(theme))).toEqual(theme);
+      }
+    }
+  });
+
+  it("keeps the look of a preset stored before modes and presets were split", () => {
+    for (const preset of PRESETS) {
+      for (const mode of ["light", "dark"] as const) {
+        const token = PRESET_TOKENS[preset][mode];
+        expect(parseTheme(token)).toEqual({ mode, preset });
+        expect(bootstrap(token)).toEqual({
+          theme: token,
+          dark: mode === "dark",
+        });
+      }
+    }
   });
 
   it("falls back to dark for retired presets", () => {
@@ -28,28 +52,22 @@ describe("theme migration", () => {
       "everforest",
       "solarized-dark",
     ]) {
-      expect(parseTheme(retired)).toBe("dark");
+      expect(parseTheme(retired)).toEqual({ mode: "dark", preset: "default" });
       expect(bootstrap(retired)).toEqual({ theme: "dark", dark: true });
     }
   });
 
-  it("only treats the three removed presets as retired", () => {
-    expect(isRetiredTheme("everforest")).toBe(true);
-    expect(isRetiredTheme("some-future-preset")).toBe(false);
-    expect(isRetiredTheme("hasOwnProperty")).toBe(false);
+  it("follows the system for unknown values", () => {
+    expect(parseTheme("constructor")).toEqual(DEFAULT_THEME);
+    expect(parseTheme(null)).toEqual(DEFAULT_THEME);
+    expect(bootstrap("constructor").theme).toBe("light");
+    expect(bootstrap(null).theme).toBe("light");
   });
 
-  it("falls back to system for unknown values", () => {
-    expect(parseTheme("constructor")).toBe("system");
-    expect(parseTheme(null)).toBe("system");
-    expect(bootstrap("constructor").theme).toBe("system");
-    expect(bootstrap(null).theme).toBe("system");
-  });
-
-  it("paints light presets without the dark class", () => {
-    for (const preset of PRESET_THEMES) {
-      const light = (LIGHT_PRESET_THEMES as readonly string[]).includes(preset);
-      expect(bootstrap(preset)).toEqual({ theme: preset, dark: !light });
-    }
+  it("applies a preset in the system mode", () => {
+    expect(bootstrap("ayu:system")).toEqual({
+      theme: "ayu-light",
+      dark: false,
+    });
   });
 });

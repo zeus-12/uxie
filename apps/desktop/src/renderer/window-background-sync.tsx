@@ -1,10 +1,10 @@
 import { useEffect } from "react";
 import { useTheme } from "@uxie/shared/components/theme/theme-provider";
-import type { ResolvedTheme } from "@uxie/shared/lib/theme";
+import { PRESET_TOKENS } from "@uxie/shared/lib/theme";
 
-function backgroundOf(theme: ResolvedTheme): string {
+function backgroundOf(dataTheme: string): string {
   const probe = document.createElement("div");
-  probe.dataset.theme = theme;
+  probe.dataset.theme = dataTheme;
   probe.style.background = "hsl(var(--background))";
   probe.hidden = true;
   document.body.appendChild(probe);
@@ -14,20 +14,16 @@ function backgroundOf(theme: ResolvedTheme): string {
 }
 
 export function WindowBackgroundSync() {
-  const { theme, resolvedTheme, storedThemeApplied } = useTheme();
+  const { mode, preset, storedThemeApplied } = useTheme();
 
   useEffect(() => {
     if (!storedThemeApplied) return;
-    if (theme === "system") {
-      window.uxieAPI.setWindowBackground({
-        light: backgroundOf("light"),
-        dark: backgroundOf("dark"),
-      });
-      return;
-    }
-    const current = getComputedStyle(document.body).backgroundColor;
-    window.uxieAPI.setWindowBackground({ light: current, dark: current });
-  }, [theme, resolvedTheme, storedThemeApplied]);
+    const { light, dark } = PRESET_TOKENS[preset];
+    window.uxieAPI.setWindowBackground({
+      light: backgroundOf(mode === "dark" ? dark : light),
+      dark: backgroundOf(mode === "light" ? light : dark),
+    });
+  }, [mode, preset, storedThemeApplied]);
 
   return null;
 }
