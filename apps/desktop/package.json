@@ -23,7 +23,7 @@
     "pack:dmg": "electron-rebuild -f -w better-sqlite3 && electron-vite build && electron-builder --mac dmg -c.mac.identity=-"
   },
   "dependencies": {
-    "better-sqlite3": "^12.11.1",
+    "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.44.6",
     "pdfjs-dist": "2.16.105",
     "sqlite-vec": "^0.1.6"
@@ -44,7 +44,7 @@
     "ai": "^7.0.22",
     "autoprefixer": "^10",
     "drizzle-kit": "^0.31.5",
-    "electron": "^35",
+    "electron": "^45.8.2",
     "electron-builder": "^26.8.1",
     "electron-vite": "^3",
     "lucide-react": "^0.563.0",

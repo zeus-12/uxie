@@ -231,6 +231,7 @@ function ActionButton({
 export function PinDropHint({ onCancel }: { onCancel: () => void }) {
   return (
     <div
+      data-surface="floating"
       role="status"
       className="absolute bottom-[calc(100%+0.75rem)] left-1/2 z-[99] flex h-9 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-[10px] border border-border bg-popover pl-3 pr-1.5 text-[13px] font-medium text-popover-foreground shadow-lg"
     >

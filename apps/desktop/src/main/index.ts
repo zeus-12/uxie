@@ -45,23 +45,24 @@ import {
 } from "./pdf";
 import { getSettings, setSettings } from "./settings";
 import {
-  getWindowBackground,
-  isWindowBackground,
-  pickWindowBackground,
-  setWindowBackground,
-} from "./window-background";
-import { cancelCompletion, streamCompletion } from "./ai/completion";
-import { cancelChat, resolveChatRetrieve, streamChat } from "./ai/chat";
+  applyAppearance,
+  getAccentColor,
+  getInitialAppearance,
+  isWindowAppearance,
+  onAccentColorChange,
+} from "./window-appearance";
 import { getFlashcardsByDocId } from "./db/flashcards";
-import { evaluateFlashcard, generateFlashcardsForDoc } from "./ai/flashcards";
-import { extractPdfPages } from "./pdf-text";
 import { queryEmbeddings, storeEmbeddings } from "./embeddings";
 import { createUserMessage } from "./chat-images";
 import { createMessage, getMessagesByDocId } from "./db/messages";
 import { buildMenu } from "./menu";
+import {
+  attachTextContextMenu,
+  confirmDelete,
+  popupMenu,
+} from "./native-menus";
 import { exportNotes } from "./notes-export";
 import { queueOpenedPdfs, takeOpenedPdf } from "./opened-pdfs";
-import { exportAnnotatedPdf } from "./pdf-export";
 import { checkForUpdate } from "./updates";
 import { getInitialBounds, rememberWindowState } from "./window-state";
 
@@ -71,6 +72,10 @@ app.setName("Uxie");
 app.setAboutPanelOptions({ applicationName: "Uxie", version: "" });
 
 protocol.registerSchemesAsPrivileged([PDF_PRIVILEGE]);
+
+const loadCompletion = () => import("./ai/completion");
+const loadChat = () => import("./ai/chat");
+const loadFlashcards = () => import("./ai/flashcards");
 
 let mainWindow: BrowserWindow | null = null;
 let started = false;
@@ -91,6 +96,13 @@ const invokeHandlers: {
 
   "updates:check": () => checkForUpdate(),
 
+  "window:getState": () => ({
+    platform: process.platform,
+    fullScreen: mainWindow?.isFullScreen() ?? false,
+  }),
+  "window:getAccentColor": () => getAccentColor(),
+  "menu:popup": (items) => popupMenu(mainWindow, items),
+
   "documents:pickPdf": () => pickPdf(),
   "documents:takeOpenedPdf": () => takeOpenedPdf(),
   "documents:import": (name, bytes) => importPdf(name, bytes),
@@ -103,9 +115,14 @@ const invokeHandlers: {
   "documents:updateTitle": (id, title) =>
     updateDocumentTitle(getDb(), id, title),
   "documents:setCover": (id, png) => setDocumentCover(id, png),
-  "documents:delete": (id) => deleteDocumentWithFile(id),
+  "documents:delete": async (id, title) => {
+    if (!(await confirmDelete(mainWindow, title))) return false;
+    await deleteDocumentWithFile(id);
+    return true;
+  },
   "documents:storeImage": (docId, png) => storeDocumentImage(docId, png),
-  "documents:exportAnnotatedPdf": (docId) => exportAnnotatedPdf(docId),
+  "documents:exportAnnotatedPdf": async (docId) =>
+    (await import("./pdf-export")).exportAnnotatedPdf(docId),
   "documents:exportNotes": (docId, markdown) => exportNotes(docId, markdown),
 
   "highlights:add": (input) => addHighlight(getDb(), input),
@@ -133,7 +150,8 @@ const invokeHandlers: {
   "settings:set": (settings) => setSettings(settings),
 
   "flashcards:getByDocId": (docId) => getFlashcardsByDocId(getDb(), docId),
-  "flashcards:generate": (docId) => generateFlashcardsForDoc(docId),
+  "flashcards:generate": async (docId) =>
+    (await loadFlashcards()).generateFlashcardsForDoc(docId),
 
   "messages:getByDocId": (docId) => getMessagesByDocId(getDb(), docId),
   "messages:createUser": (docId, text, images) =>
@@ -141,7 +159,8 @@ const invokeHandlers: {
   "messages:create": (docId, role, parts) =>
     createMessage(getDb(), docId, role, parts),
 
-  "documents:getPages": (docId) => extractPdfPages(docId),
+  "documents:getPages": async (docId) =>
+    (await import("./pdf-text")).extractPdfPages(docId),
   "embeddings:store": (docId, items) => storeEmbeddings(docId, items),
   "embeddings:query": (docId, embedding, k) =>
     queryEmbeddings(docId, embedding, k),
@@ -154,25 +173,27 @@ function registerIpc() {
     );
   }
 
-  ipcMain.on("completion:start", (event, streamId, prompt) => {
+  ipcMain.on("completion:start", async (event, streamId, prompt) => {
+    const { streamCompletion } = await loadCompletion();
     void streamCompletion(event.sender, streamId, prompt);
   });
-  ipcMain.on("completion:cancel", (_event, streamId) =>
-    cancelCompletion(streamId),
+  ipcMain.on("completion:cancel", async (_event, streamId) =>
+    (await loadCompletion()).cancelCompletion(streamId),
   );
-  ipcMain.on("flashcard:evaluate", (event, streamId, input) => {
+  ipcMain.on("flashcard:evaluate", async (event, streamId, input) => {
+    const { evaluateFlashcard } = await loadFlashcards();
     void evaluateFlashcard(event.sender, streamId, input);
   });
-  ipcMain.on("chat:start", (event, streamId, docId, messages) => {
+  ipcMain.on("chat:start", async (event, streamId, docId, messages) => {
+    const { streamChat } = await loadChat();
     void streamChat(event.sender, streamId, docId, messages);
   });
-  ipcMain.on("chat:cancel", (_event, streamId) => cancelChat(streamId));
-  ipcMain.on("window:setBackground", (event, background) => {
-    if (!isWindowBackground(background)) return;
-    BrowserWindow.fromWebContents(event.sender)?.setBackgroundColor(
-      pickWindowBackground(background),
-    );
-    setWindowBackground(background);
+  ipcMain.on("chat:cancel", async (_event, streamId) =>
+    (await loadChat()).cancelChat(streamId),
+  );
+  ipcMain.on("window:setAppearance", (_event, appearance) => {
+    if (!isWindowAppearance(appearance)) return;
+    applyAppearance(mainWindow, appearance);
   });
   ipcMain.on("window:zoom", (event, direction) => {
     const contents = event.sender;
@@ -182,8 +203,8 @@ function registerIpc() {
     else if (direction === "out")
       contents.setZoomLevel(contents.getZoomLevel() - 0.5);
   });
-  ipcMain.on("chat:retrieve:reply", (_event, reqId, chunks) =>
-    resolveChatRetrieve(reqId, chunks),
+  ipcMain.on("chat:retrieve:reply", async (_event, reqId, chunks) =>
+    (await loadChat()).resolveChatRetrieve(reqId, chunks),
   );
 }
 
@@ -226,13 +247,17 @@ function createMainWindow(): BrowserWindow {
     minWidth: 900,
     minHeight: 600,
     titleBarStyle: "hiddenInset",
-    trafficLightPosition: { x: 18, y: 18 },
-    backgroundColor: getWindowBackground(),
+    trafficLightPosition: { x: 19, y: 19 },
+    ...getInitialAppearance(),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
     },
   });
   rememberWindowState(win);
+  attachTextContextMenu(win);
+  const sendState = () => win.webContents.send("window:stateChanged");
+  win.on("enter-full-screen", sendState);
+  win.on("leave-full-screen", sendState);
 
   if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
     win.loadURL(process.env.ELECTRON_RENDERER_URL);
@@ -273,6 +298,9 @@ async function start() {
       openSettings,
       zoom,
     }),
+  );
+  onAccentColorChange(() =>
+    mainWindow?.webContents.send("window:accentColorChanged"),
   );
   started = true;
   showMainWindow();

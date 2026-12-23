@@ -6,6 +6,7 @@ export function AddDocCard({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label="Add PDF"
+      data-slot="add-doc-card"
       className="group block h-full w-full text-left"
     >
       <div className="flex h-full flex-col overflow-hidden rounded-md border-[1.5px] border-dashed border-border bg-transparent transition-all duration-300 ease-out group-hover:border-muted-foreground/50 group-hover:bg-card group-hover:shadow-sm">

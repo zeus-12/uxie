@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CheckIcon, Loader2Icon } from "lucide-react";
 import { Button } from "@uxie/shared/components/ui/button";
 import {
@@ -8,13 +8,65 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@uxie/shared/components/ui/dialog";
-import { Input } from "@uxie/shared/components/ui/input";
 import { Label } from "@uxie/shared/components/ui/label";
 import { Spinner } from "@uxie/shared/components/ui/spinner";
 import { ThemePicker } from "@uxie/shared/components/theme/theme-controls";
 import type { Settings } from "../ipc-contract";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+function SettingsGroup({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h3 id={id} className="px-1 text-sm font-semibold">
+        {title}
+      </h3>
+      <div className="divide-y divide-foreground/10 rounded-xl bg-foreground/5">
+        {children}
+      </div>
+      {description && (
+        <p className="px-1 text-xs text-muted-foreground">{description}</p>
+      )}
+    </section>
+  );
+}
+
+function SettingsField({
+  id,
+  label,
+  onChange,
+  ...input
+}: {
+  id: string;
+  label: string;
+  value: string;
+  placeholder: string;
+  type?: "text" | "password";
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="flex h-11 items-center gap-4 px-3">
+      <Label htmlFor={id} className="shrink-0 font-normal">
+        {label}
+      </Label>
+      <input
+        id={id}
+        className="h-full min-w-0 flex-1 bg-transparent text-right text-sm outline-none placeholder:text-muted-foreground"
+        onChange={(e) => onChange(e.target.value)}
+        {...input}
+      />
+    </div>
+  );
+}
 
 export function SettingsDialog({
   open,
@@ -59,92 +111,77 @@ export function SettingsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[min(85vh,760px)] grid-rows-[auto_minmax(0,1fr)] gap-0 p-0">
-        <DialogHeader className="border-b px-6 pb-4 pt-6">
+      <DialogContent className="max-h-[min(85vh,760px)] max-w-[520px] grid-rows-[auto_minmax(0,1fr)] gap-0 p-0">
+        <DialogHeader className="px-5 pb-3 pt-5">
           <DialogTitle>Settings</DialogTitle>
           <DialogDescription className="sr-only">
             Appearance and language model settings
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-8 overflow-y-auto px-6 py-6">
-          <section
-            aria-labelledby="settings-appearance"
-            className="flex flex-col gap-4"
-          >
-            <h3 id="settings-appearance" className="text-base font-semibold">
-              Appearance
-            </h3>
-            <ThemePicker />
-          </section>
-
-          <section
-            aria-labelledby="settings-ai"
-            className="flex flex-col gap-4"
-          >
-            <div className="flex flex-col gap-1">
-              <h3 id="settings-ai" className="text-base font-semibold">
-                AI
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                OpenAI-compatible endpoints only.
-              </p>
+        <div className="flex flex-col gap-5 overflow-y-auto px-5 pb-5 pt-1">
+          <SettingsGroup title="Appearance">
+            <div className="p-3">
+              <ThemePicker />
             </div>
+          </SettingsGroup>
 
+          <SettingsGroup
+            title="AI"
+            description="Works with any OpenAI-compatible endpoint."
+          >
             {settings === null ? (
               <div className="flex justify-center py-6">
                 <Spinner />
               </div>
             ) : (
-              <div className="flex flex-col gap-4">
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="baseUrl">Base URL</Label>
-                  <Input
-                    id="baseUrl"
-                    value={settings.llm.baseUrl}
-                    placeholder="http://localhost:11434/v1"
-                    onChange={(e) => patchLlm({ baseUrl: e.target.value })}
-                  />
-                </div>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="model">Model</Label>
-                  <Input
-                    id="model"
-                    value={settings.llm.model}
-                    placeholder="llama3.1"
-                    onChange={(e) => patchLlm({ model: e.target.value })}
-                  />
-                </div>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="apiKey">API key (optional)</Label>
-                  <Input
-                    id="apiKey"
-                    type="password"
-                    value={settings.llm.apiKey}
-                    onChange={(e) => patchLlm({ apiKey: e.target.value })}
-                  />
-                </div>
-
-                <Button
-                  onClick={save}
-                  disabled={status === "saving"}
-                  className="w-28"
-                >
-                  {status === "saving" ? (
-                    <Loader2Icon className="size-4 animate-spin" />
-                  ) : status === "saved" ? (
-                    <>
-                      <CheckIcon className="mr-1.5 size-4" /> Saved
-                    </>
-                  ) : (
-                    "Save"
-                  )}
-                </Button>
-              </div>
+              <>
+                <SettingsField
+                  id="baseUrl"
+                  label="Base URL"
+                  value={settings.llm.baseUrl}
+                  placeholder="http://localhost:11434/v1"
+                  onChange={(baseUrl) => patchLlm({ baseUrl })}
+                />
+                <SettingsField
+                  id="model"
+                  label="Model"
+                  value={settings.llm.model}
+                  placeholder="llama3.1"
+                  onChange={(model) => patchLlm({ model })}
+                />
+                <SettingsField
+                  id="apiKey"
+                  label="API key"
+                  type="password"
+                  value={settings.llm.apiKey}
+                  placeholder="Optional"
+                  onChange={(apiKey) => patchLlm({ apiKey })}
+                />
+              </>
             )}
+          </SettingsGroup>
 
-            {error && <p className="text-sm text-destructive">{error}</p>}
-          </section>
+          <div className="flex items-center justify-end gap-3">
+            {error && (
+              <p className="mr-auto text-sm text-destructive">{error}</p>
+            )}
+            <Button
+              onClick={save}
+              disabled={settings === null || status === "saving"}
+              className="min-w-20"
+            >
+              {status === "saving" ? (
+                <Loader2Icon className="size-4 animate-spin" />
+              ) : status === "saved" ? (
+                <>
+                  <CheckIcon className="mr-1.5 size-4" /> Saved
+                </>
+              ) : (
+                "Save"
+              )}
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

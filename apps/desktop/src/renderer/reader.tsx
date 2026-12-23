@@ -1,6 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ElementRef,
+} from "react";
 import { createId } from "@paralleldrive/cuid2";
-import { ChevronLeftIcon, SettingsIcon } from "lucide-react";
+import {
+  ChevronLeftIcon,
+  EllipsisIcon,
+  PanelRightIcon,
+} from "lucide-react";
 import workerSrc from "pdfjs-dist/legacy/build/pdf.worker.min.js?url";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { type ScaledPosition } from "react-pdf-highlighter";
@@ -9,30 +19,16 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from "@uxie/shared/components/ui/resizable";
-import {
-  Sidebar,
-  SidebarSettingsButton,
-} from "@uxie/shared/components/workspace/sidebar";
+import { Sidebar } from "@uxie/shared/components/workspace/sidebar";
 import { PdfLoader } from "@uxie/shared/components/pdf-reader/pdf-loader";
 import { DocumentTitle } from "@uxie/shared/components/workspace/document-title";
-import {
-  AnnotatedPdfExportMenuItem,
-  useAnnotatedPdfExport,
-} from "@uxie/shared/components/workspace/annotated-pdf-export-menu-item";
-import { NotesExportMenuItem } from "@uxie/shared/components/workspace/notes-export-menu-item";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@uxie/shared/components/ui/dropdown-menu";
+import { useAnnotatedPdfExport } from "@uxie/shared/components/workspace/annotated-pdf-export-menu-item";
+import { useNotesExport } from "@uxie/shared/components/workspace/notes-export-menu-item";
 import { toast } from "@uxie/shared/components/ui/sonner";
-import { buttonVariants } from "@uxie/shared/components/ui/button";
-import { cn } from "@uxie/shared/lib/utils";
 import {
   useBlocknoteEditorStore,
   useChatStore,
+  usePdfSettingsStore,
   useSidebarTabStore,
 } from "@uxie/shared/lib/store";
 import { Spinner, SpinnerPage } from "@uxie/shared/components/ui/spinner";
@@ -54,6 +50,7 @@ import { BookmarkAnnouncer } from "@uxie/shared/components/pdf-reader/bookmark-a
 import { blobToDataUrl } from "@uxie/shared/lib/normalize-chat-image";
 import { isDocumentImageUrl } from "../chat-messages";
 import { Chat } from "./chat";
+import { ToolbarButton } from "./components/toolbar-button";
 import { Notes } from "./notes";
 import { FlashcardsPanel } from "./flashcards";
 
@@ -151,13 +148,6 @@ function dataUrlToBytes(dataUrl: string): Uint8Array | null {
   return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 }
 
-// Matches the web reader's back button; `app-no-drag` keeps it clickable inside
-// the draggable title bar.
-const backButtonClass = cn(
-  buttonVariants({ variant: "ghost", size: "sm" }),
-  "app-no-drag w-fit justify-start",
-);
-
 export function Reader({
   id,
   onBack,
@@ -185,7 +175,7 @@ export function Reader({
 
   if (doc) {
     return (
-      <div className="flex h-full flex-col bg-muted/40">
+      <div className="flex h-full flex-col">
         <ReaderContent
           docId={id}
           doc={doc}
@@ -198,15 +188,11 @@ export function Reader({
   }
 
   return (
-    <div className="flex h-full flex-col bg-muted/40">
-      <header className="app-drag flex h-12 items-center pl-24 pr-4">
-        <button
-          onClick={onBack}
-          aria-label="Back to library"
-          className={backButtonClass}
-        >
-          <ChevronLeftIcon className="h-4 w-4" />
-        </button>
+    <div className="flex h-full flex-col">
+      <header className="window-toolbar app-drag">
+        <ToolbarButton label="Back to library" onClick={onBack}>
+          <ChevronLeftIcon className="size-5" />
+        </ToolbarButton>
       </header>
       {error ? (
         <p className="p-6 text-sm text-destructive">{error}</p>
@@ -263,6 +249,42 @@ function ReaderContent({
     if (result.status === "failed") throw new Error(result.message);
     if (result.status === "exported") toast.success("Notes saved");
   };
+
+  const notesExport = useNotesExport({
+    onExport: exportNotes,
+    resolveFileUrl: embedDocumentImage,
+  });
+
+  const showOptions = async () => {
+    const chosen = await window.uxieAPI.popupMenu([
+      {
+        id: "export-notes",
+        label: "Export Notes…",
+        enabled: notesExport.ready,
+      },
+      {
+        id: "export-pdf",
+        label: isExporting ? "Exporting Annotated PDF…" : "Export Annotated PDF…",
+        enabled: !isExporting,
+      },
+      "separator",
+      { id: "settings", label: "Settings…" },
+    ]);
+    if (chosen === "export-notes") await notesExport.exportNotes();
+    else if (chosen === "export-pdf") await exportPdf();
+    else if (chosen === "settings") onSettings();
+  };
+
+  const sidebarPanelRef = useRef<ElementRef<typeof ResizablePanel>>(null);
+  const sidebarHidden = usePdfSettingsStore((s) => s.sidebarHidden);
+  const toggleSidebar = usePdfSettingsStore((s) => s.toggleSidebar);
+  const setSidebarHidden = (hidden: boolean) => {
+    if (usePdfSettingsStore.getState().sidebarHidden !== hidden) toggleSidebar();
+  };
+  useEffect(() => {
+    if (sidebarHidden) sidebarPanelRef.current?.collapse();
+    else sidebarPanelRef.current?.expand();
+  }, [sidebarHidden]);
 
   // ⌘1/2/3 switch tabs; ⌘L jumps to chat and focuses its input. Kept out of the
   // UI — just shortcuts.
@@ -463,15 +485,11 @@ function ReaderContent({
       className="flex-1 overflow-hidden"
     >
       <ResizablePanel defaultSize={55} minSize={30}>
-        <div className="flex h-full flex-col border-r border-border bg-background">
-          <div className="app-drag flex h-12 shrink-0 items-center pl-24 pr-3">
-            <button
-              onClick={onBack}
-              aria-label="Back to library"
-              className={backButtonClass}
-            >
-              <ChevronLeftIcon className="h-4 w-4" />
-            </button>
+        <div className="flex h-full flex-col">
+          <header className="window-toolbar app-drag">
+            <ToolbarButton label="Back to library" onClick={onBack}>
+              <ChevronLeftIcon className="size-5" />
+            </ToolbarButton>
             <div className="app-no-drag min-w-0 flex-1">
               <DocumentTitle
                 title={doc.title}
@@ -479,8 +497,21 @@ function ReaderContent({
                 onSave={(title) => void saveTitle(title)}
               />
             </div>
-          </div>
-          <div className="relative flex-1 overflow-hidden">
+            <ToolbarButton
+              label="Document options"
+              onClick={() => void showOptions()}
+            >
+              <EllipsisIcon className="size-[18px]" />
+            </ToolbarButton>
+            <ToolbarButton
+              label={sidebarHidden ? "Show sidebar" : "Hide sidebar"}
+              aria-pressed={!sidebarHidden}
+              onClick={toggleSidebar}
+            >
+              <PanelRightIcon className="size-[18px]" />
+            </ToolbarButton>
+          </header>
+          <div className="relative flex-1 overflow-hidden bg-background">
             <BookmarkAnnouncer announcement={bookmarkAnnouncement} />
             {error && (
               <p
@@ -545,41 +576,23 @@ function ReaderContent({
               toggleFollowAlong={toggleFollowAlong}
               bookmarks={bookmarkControls}
               onCancelPinDrop={cancelPinDrop}
+              showPanelToggle={false}
             />
           </div>
         </div>
       </ResizablePanel>
-      <ResizableHandle className="relative w-2 border-0 bg-muted/40 after:absolute after:left-1/2 after:top-1/2 after:h-16 after:w-1 after:-translate-x-1/2 after:-translate-y-1/2 after:rounded-full after:bg-muted-foreground/60 after:transition-colors hover:after:bg-primary" />
-      <ResizablePanel defaultSize={45} minSize={25}>
+      <ResizableHandle className="bg-foreground/10" />
+      <ResizablePanel
+        ref={sidebarPanelRef}
+        defaultSize={45}
+        minSize={25}
+        collapsible
+        onCollapse={() => setSidebarHidden(true)}
+        onExpand={() => setSidebarHidden(false)}
+      >
         <Sidebar
           headerClassName="app-drag"
           tabsClassName="app-no-drag"
-          headerActions={
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <SidebarSettingsButton className="app-no-drag" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <NotesExportMenuItem
-                  onExport={exportNotes}
-                  resolveFileUrl={embedDocumentImage}
-                />
-                <AnnotatedPdfExportMenuItem
-                  ready
-                  isExporting={isExporting}
-                  onSelect={() => void exportPdf()}
-                />
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="cursor-pointer gap-2"
-                  onSelect={onSettings}
-                >
-                  <SettingsIcon size={16} />
-                  Settings
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          }
           notes={<Notes docId={docId} note={doc.note} />}
           chat={<Chat docId={docId} isVectorised={doc.isVectorised} />}
           flashcards={<FlashcardsPanel docId={docId} />}

@@ -1,8 +1,8 @@
 import { mkdir, readdir, rename, rm, rmdir, writeFile } from "fs/promises";
 import { join } from "path";
-import { PDFDocument } from "pdf-lib";
 
 export async function countPdfPages(bytes: Uint8Array): Promise<number> {
+  const { PDFDocument } = await import("pdf-lib");
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
   return doc.getPageCount();
 }

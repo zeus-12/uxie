@@ -8,7 +8,8 @@ import { ocrPdf, type OcrProgress } from "@uxie/shared/lib/ocr";
 import type { Document } from "@uxie/shared/schema";
 import type { PickedPdf } from "../ipc-contract";
 import { toast } from "@uxie/shared/components/ui/sonner";
-import { generateCover, previewPdf } from "./pdf-cover";
+
+const loadPdfCover = () => import("./pdf-cover");
 
 interface Pending {
   picked: PickedPdf;
@@ -36,7 +37,8 @@ async function applyOcr(
 }
 
 async function saveCover(id: string, preview: Uint8Array | null) {
-  const png = preview ?? (await generateCover(id));
+  const png =
+    preview ?? (await (await loadPdfCover()).generateCover(id));
   if (png) await window.uxieAPI.setDocumentCover(id, png);
 }
 
@@ -83,6 +85,7 @@ export function usePdfImport({
     setPending({ picked, preview: basePreview(picked), cover: null });
 
     try {
+      const { previewPdf } = await loadPdfCover();
       const { pageCount, cover } = await previewPdf(picked.bytes);
       if (current.current !== picked) return;
       coverUrl.current = cover

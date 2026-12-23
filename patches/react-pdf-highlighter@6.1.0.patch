@@ -20,7 +20,7 @@ index 5cd1bf75e195b44f1ac969d0330d89d64221cad1..da883464f0374557d41f82469e198175
      resizeObserver: ResizeObserver | null;
      containerNode?: HTMLDivElement | null;
 diff --git a/dist/cjs/components/PdfHighlighter.js b/dist/cjs/components/PdfHighlighter.js
-index a4ca3e9c677c6bc600cfbe1455fd3977eaa42b2a..0cb151f56cca5caff15f23d08ed9dd1fb6a53b13 100644
+index a4ca3e9c677c6bc600cfbe1455fd3977eaa42b2a..f8e1526518b5b4da8f6e1e146416eb6532463e13 100644
 --- a/dist/cjs/components/PdfHighlighter.js
 +++ b/dist/cjs/components/PdfHighlighter.js
 @@ -61,6 +61,10 @@ class PdfHighlighter extends react_1.PureComponent {
@@ -34,7 +34,7 @@ index a4ca3e9c677c6bc600cfbe1455fd3977eaa42b2a..0cb151f56cca5caff15f23d08ed9dd1f
          this.resizeObserver = null;
          this.containerNode = null;
          this.highlightRoots = {};
-@@ -264,6 +268,7 @@ class PdfHighlighter extends react_1.PureComponent {
+@@ -264,17 +268,28 @@ class PdfHighlighter extends react_1.PureComponent {
                      // enhanceTextSelection: true, // deprecated. https://github.com/mozilla/pdf.js/issues/9943#issuecomment-409369485
                      textLayerMode: 2,
                      removePageBorders: true,
@@ -42,6 +42,39 @@ index a4ca3e9c677c6bc600cfbe1455fd3977eaa42b2a..0cb151f56cca5caff15f23d08ed9dd1f
                      linkService: this.linkService,
                      l10n: pdf_viewer_1.NullL10n,
                  });
+         this.linkService.setDocument(pdfDocument);
+         this.linkService.setViewer(this.viewer);
+         this.viewer.setDocument(pdfDocument);
+-        // debug
+-        window.PdfViewer = this;
+     }
+     componentWillUnmount() {
+         this.unsubscribe();
++        for (const pageNumber of Object.keys(this.highlightRoots)) {
++            this.discardHighlightRoot(pageNumber);
++        }
++        for (let i = 0; i < this.viewer.pagesCount; i++) {
++            this.viewer.getPageView(i).reset();
++        }
++    }
++    discardHighlightRoot(pageNumber) {
++        const { reactRoot } = this.highlightRoots[pageNumber];
++        delete this.highlightRoots[pageNumber];
++        // React can't unmount a root while it is committing another one.
++        queueMicrotask(() => reactRoot.unmount());
+     }
+     findOrCreateHighlightLayer(page) {
+         const { textLayer } = this.viewer.getPageView(page - 1) || {};
+@@ -400,6 +415,9 @@ class PdfHighlighter extends react_1.PureComponent {
+                 this.renderHighlightLayer(highlightRoot.reactRoot, pageNumber);
+             }
+             else {
++                if (highlightRoot) {
++                    this.discardHighlightRoot(pageNumber);
++                }
+                 const highlightLayer = this.findOrCreateHighlightLayer(pageNumber);
+                 if (highlightLayer) {
+                     const reactRoot = (0, client_1.createRoot)(highlightLayer);
 diff --git a/dist/cjs/lib/get-area-as-png.js b/dist/cjs/lib/get-area-as-png.js
 index 0b0f86a959b4b9bcef7814710f66d60e954f24c1..4b407c6cbfe9d990f1bd5e5526cc6017b87978aa 100644
 --- a/dist/cjs/lib/get-area-as-png.js
@@ -118,7 +151,7 @@ index 5cd1bf75e195b44f1ac969d0330d89d64221cad1..5b7da7ac3fa3c67fcbb68b45ee3d82e2
      resizeObserver: ResizeObserver | null;
      containerNode?: HTMLDivElement | null;
 diff --git a/dist/esm/components/PdfHighlighter.js b/dist/esm/components/PdfHighlighter.js
-index d2322a24ae538c122dc336fd9c960708254acc4f..9f1b4eabed75db8cec1f6e10508962b97e38795e 100644
+index d2322a24ae538c122dc336fd9c960708254acc4f..a89e1e9ee8a6c237b3f0986d496275ae397e2f5e 100644
 --- a/dist/esm/components/PdfHighlighter.js
 +++ b/dist/esm/components/PdfHighlighter.js
 @@ -1,7 +1,7 @@
@@ -180,7 +213,7 @@ index d2322a24ae538c122dc336fd9c960708254acc4f..9f1b4eabed75db8cec1f6e10508962b9
              };
              const scaledPosition = this.viewportPositionToScaled(viewportPosition);
              this.setTip(viewportPosition, onSelectionFinished(scaledPosition, content, () => this.hideTipAndSelection(), () => this.setState({
-@@ -235,6 +243,7 @@ export class PdfHighlighter extends PureComponent {
+@@ -235,17 +243,28 @@ export class PdfHighlighter extends PureComponent {
                      // enhanceTextSelection: true, // deprecated. https://github.com/mozilla/pdf.js/issues/9943#issuecomment-409369485
                      textLayerMode: 2,
                      removePageBorders: true,
@@ -188,6 +221,39 @@ index d2322a24ae538c122dc336fd9c960708254acc4f..9f1b4eabed75db8cec1f6e10508962b9
                      linkService: this.linkService,
                      l10n: NullL10n,
                  });
+         this.linkService.setDocument(pdfDocument);
+         this.linkService.setViewer(this.viewer);
+         this.viewer.setDocument(pdfDocument);
+-        // debug
+-        window.PdfViewer = this;
+     }
+     componentWillUnmount() {
+         this.unsubscribe();
++        for (const pageNumber of Object.keys(this.highlightRoots)) {
++            this.discardHighlightRoot(pageNumber);
++        }
++        for (let i = 0; i < this.viewer.pagesCount; i++) {
++            this.viewer.getPageView(i).reset();
++        }
++    }
++    discardHighlightRoot(pageNumber) {
++        const { reactRoot } = this.highlightRoots[pageNumber];
++        delete this.highlightRoots[pageNumber];
++        // React can't unmount a root while it is committing another one.
++        queueMicrotask(() => reactRoot.unmount());
+     }
+     findOrCreateHighlightLayer(page) {
+         const { textLayer } = this.viewer.getPageView(page - 1) || {};
+@@ -371,6 +390,9 @@ export class PdfHighlighter extends PureComponent {
+                 this.renderHighlightLayer(highlightRoot.reactRoot, pageNumber);
+             }
+             else {
++                if (highlightRoot) {
++                    this.discardHighlightRoot(pageNumber);
++                }
+                 const highlightLayer = this.findOrCreateHighlightLayer(pageNumber);
+                 if (highlightLayer) {
+                     const reactRoot = createRoot(highlightLayer);
 diff --git a/dist/esm/components/PdfHighlighter.js.map b/dist/esm/components/PdfHighlighter.js.map
 index e01992f3d2d06ada3bcc499900e59b6b8595b542..38958c68033ffdc004f69c91a64117666260582a 100644
 --- a/dist/esm/components/PdfHighlighter.js.map

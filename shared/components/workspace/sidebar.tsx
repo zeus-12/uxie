@@ -161,6 +161,7 @@ export function Sidebar({
     <Tabs
       value={tab}
       onValueChange={(v) => setTab(v as SidebarTab)}
+      data-slot="sidebar"
       className="max-hd-screen flex h-full max-w-full flex-col overflow-hidden bg-muted/40"
     >
       <SidebarHeader
@@ -178,6 +179,7 @@ export function Sidebar({
               forceMount
               hidden={item.value !== tab}
               value={item.value}
+              data-slot="sidebar-content"
               className={item.tw}
             >
               {item.children}

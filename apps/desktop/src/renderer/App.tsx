@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { toast } from "@uxie/shared/components/ui/sonner";
 import { Library } from "./library";
-import { Reader } from "./reader";
 import { SettingsDialog } from "./settings";
 import { UpdateBanner } from "./update-banner";
 import { usePdfImport } from "./use-pdf-import";
+
+const Reader = lazy(() =>
+  import("./reader").then((module) => ({ default: module.Reader })),
+);
 
 type View = { name: "library" } | { name: "reader"; id: string };
 
@@ -35,11 +38,13 @@ export default function App() {
   return (
     <>
       {view.name === "reader" ? (
-        <Reader
-          id={view.id}
-          onBack={() => setView({ name: "library" })}
-          onSettings={() => setSettingsOpen(true)}
-        />
+        <Suspense>
+          <Reader
+            id={view.id}
+            onBack={() => setView({ name: "library" })}
+            onSettings={() => setSettingsOpen(true)}
+          />
+        </Suspense>
       ) : (
         <Library
           revision={libraryRevision}

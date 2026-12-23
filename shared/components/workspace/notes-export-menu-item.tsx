@@ -7,13 +7,15 @@ import { useBlocknoteEditorStore } from "../../lib/store";
 import { DropdownMenuItem } from "../ui/dropdown-menu";
 import { toast } from "../ui/sonner";
 
-export function NotesExportMenuItem({
-  onExport,
-  resolveFileUrl,
-}: {
+interface NotesExportOptions {
   onExport: (markdown: string) => Promise<void>;
   resolveFileUrl?: ResolveNoteFileUrl;
-}) {
+}
+
+export function useNotesExport({
+  onExport,
+  resolveFileUrl,
+}: NotesExportOptions) {
   const editor = useBlocknoteEditorStore((s) => s.editor);
 
   const exportNotes = async () => {
@@ -27,10 +29,16 @@ export function NotesExportMenuItem({
     }
   };
 
+  return { ready: editor !== null, exportNotes };
+}
+
+export function NotesExportMenuItem(options: NotesExportOptions) {
+  const { ready, exportNotes } = useNotesExport(options);
+
   return (
     <DropdownMenuItem
       className="cursor-pointer gap-2"
-      disabled={!editor}
+      disabled={!ready}
       onSelect={() => void exportNotes()}
     >
       <Download size={16} />

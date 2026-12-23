@@ -1,0 +1,23 @@
+diff --git a/legacy/web/pdf_viewer.js b/legacy/web/pdf_viewer.js
+index f0f8ec34051f33eee3d736304e5a67ce2953c943..b59080994b1b33e1a933376a2517b7f279efff78 100644
+--- a/legacy/web/pdf_viewer.js
++++ b/legacy/web/pdf_viewer.js
+@@ -2302,7 +2302,7 @@ function _classExtractFieldDescriptor(receiver, privateMap, action) { if (!priva
+ 
+ function _classApplyDescriptorSet(receiver, descriptor, value) { if (descriptor.set) { descriptor.set.call(receiver, value); } else { if (!descriptor.writable) { throw new TypeError("attempted to set read only private field"); } descriptor.value = value; } }
+ 
+-const DEFAULT_CACHE_SIZE = 10;
++const DEFAULT_CACHE_SIZE = 5;
+ const ENABLE_PERMISSIONS_CLASS = "enablePermissions";
+ const PagesCountLimit = {
+   FORCE_SCROLL_MODE_PAGE: 15000,
+@@ -6075,6 +6075,9 @@ class TextHighlighter {
+   }
+ 
+   disable() {
++    this.textDivs = null;
++    this.textContentItemsStr = null;
++
+     if (!this.enabled) {
+       return;
+     }

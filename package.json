@@ -16,7 +16,8 @@
   },
   "pnpm": {
     "patchedDependencies": {
-      "react-pdf-highlighter@6.1.0": "patches/react-pdf-highlighter@6.1.0.patch"
+      "react-pdf-highlighter@6.1.0": "patches/react-pdf-highlighter@6.1.0.patch",
+      "pdfjs-dist@2.16.105": "patches/pdfjs-dist@2.16.105.patch"
     },
     "onlyBuiltDependencies": [
       "better-sqlite3",
