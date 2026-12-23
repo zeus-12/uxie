@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/zeus-12/uxie/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/zeus-12/uxie?color=004aad&label=release"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-004aad"></a>
   <img alt="macOS on Apple Silicon" src="https://img.shields.io/badge/macOS-Apple%20Silicon-004aad">
 </p>
 
@@ -54,3 +55,7 @@ including a local one. See [Install](docs/install.md) for updates and the DMG.
 - [Development](docs/development.md): running it locally, scripts, releasing and contributing
 - [Why I built Uxie](https://vishnuu.com/blog/why-i-built-uxie): the blog post
 - [Web app](apps/web/README.md), [desktop app](apps/desktop/README.md) and [shared code](shared/README.md)
+
+## License
+
+[MIT](LICENSE). The PDFs used as [test fixtures](shared/__tests__/fixtures/reflow/README.md) keep their own licences.
