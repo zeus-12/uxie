@@ -1,78 +1,69 @@
-export const APPEARANCE_THEMES = ["light", "dark", "system"] as const;
-export const DARK_PRESET_THEMES = [
+export const MODES = ["light", "dark", "system"] as const;
+export const PRESETS = [
+  "default",
   "tokyo-night",
   "rose-pine",
-  "kanagawa-wave",
-  "ayu-mirage",
+  "kanagawa",
+  "ayu",
 ] as const;
-export const LIGHT_PRESET_THEMES = [
-  "tokyo-night-day",
-  "rose-pine-dawn",
-  "kanagawa-lotus",
-  "ayu-light",
-] as const;
-export const PRESET_THEMES = [
-  ...DARK_PRESET_THEMES,
-  ...LIGHT_PRESET_THEMES,
-] as const;
-export const THEMES = [...APPEARANCE_THEMES, ...PRESET_THEMES] as const;
 
-const RETIRED_THEMES = new Map<string, Theme>([
-  ["catppuccin-mocha", "dark"],
-  ["everforest", "dark"],
-  ["solarized-dark", "dark"],
-]);
-
-export type Theme = (typeof THEMES)[number];
-export type AppearanceTheme = (typeof APPEARANCE_THEMES)[number];
-export type PresetTheme = (typeof PRESET_THEMES)[number];
+export type Mode = (typeof MODES)[number];
+export type Preset = (typeof PRESETS)[number];
 export type ResolvedTheme = "light" | "dark";
+export type Theme = { mode: Mode; preset: Preset };
+
+// Values of data-theme, defined in shared/styles/themes.css.
+export const PRESET_TOKENS = {
+  default: { light: "light", dark: "dark" },
+  "tokyo-night": { light: "tokyo-night-day", dark: "tokyo-night" },
+  "rose-pine": { light: "rose-pine-dawn", dark: "rose-pine" },
+  kanagawa: { light: "kanagawa-lotus", dark: "kanagawa-wave" },
+  ayu: { light: "ayu-light", dark: "ayu-mirage" },
+} as const satisfies Record<Preset, Record<ResolvedTheme, string>>;
 
 export const THEME_STORAGE_KEY = "uxie-theme";
+export const DEFAULT_THEME: Theme = { mode: "system", preset: "default" };
 
-export function isTheme(value: unknown): value is Theme {
-  return (THEMES as readonly unknown[]).includes(value);
+export function serializeTheme({ mode, preset }: Theme): string {
+  return preset === "default" ? mode : `${preset}:${mode}`;
 }
 
-export function isRetiredTheme(value: string): boolean {
-  return RETIRED_THEMES.has(value);
+const STORED_THEMES = new Map<string, Theme>();
+for (const preset of PRESETS) {
+  for (const mode of MODES) {
+    STORED_THEMES.set(serializeTheme({ mode, preset }), { mode, preset });
+  }
+}
+// Until December 2026 a preset was stored by its data-theme name, with no mode.
+for (const preset of PRESETS) {
+  for (const mode of ["light", "dark"] as const) {
+    STORED_THEMES.set(PRESET_TOKENS[preset][mode], { mode, preset });
+  }
+}
+for (const retired of ["catppuccin-mocha", "everforest", "solarized-dark"]) {
+  STORED_THEMES.set(retired, { mode: "dark", preset: "default" });
 }
 
 export function parseTheme(value: unknown): Theme {
-  if (isTheme(value)) return value;
-  return (typeof value === "string" && RETIRED_THEMES.get(value)) || "system";
-}
-
-export function isPresetTheme(theme: Theme): theme is PresetTheme {
-  return (PRESET_THEMES as readonly Theme[]).includes(theme);
-}
-
-export function isLightTheme(theme: Exclude<Theme, "system">): boolean {
   return (
-    theme === "light" ||
-    (LIGHT_PRESET_THEMES as readonly Theme[]).includes(theme)
+    (typeof value === "string" && STORED_THEMES.get(value)) || DEFAULT_THEME
   );
 }
 
 // Serialized into a <script> tag by each host so the first frame already has
 // the stored theme; it must stay self-contained.
 export const THEME_BOOTSTRAP_SCRIPT = `(() => {
-  const themes = ${JSON.stringify(THEMES)};
-  const lightThemes = ${JSON.stringify(["light", ...LIGHT_PRESET_THEMES])};
-  const retired = ${JSON.stringify(Object.fromEntries(RETIRED_THEMES))};
+  const themes = new Map(${JSON.stringify([...STORED_THEMES])});
+  const tokens = ${JSON.stringify(PRESET_TOKENS)};
   let stored = null;
   try {
     stored = localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});
   } catch {}
-  const theme = themes.includes(stored)
-    ? stored
-    : Object.prototype.hasOwnProperty.call(retired, stored)
-      ? retired[stored]
-      : "system";
-  const dark = theme === "system"
-    ? matchMedia("(prefers-color-scheme: dark)").matches
-    : !lightThemes.includes(theme);
+  const { mode, preset } = themes.get(stored) ?? ${JSON.stringify(DEFAULT_THEME)};
+  const resolved = mode === "system"
+    ? matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+    : mode;
   const root = document.documentElement;
-  root.dataset.theme = theme;
-  root.classList.toggle("dark", dark);
+  root.dataset.theme = tokens[preset][resolved];
+  root.classList.toggle("dark", resolved === "dark");
 })();`;
