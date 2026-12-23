@@ -31,7 +31,7 @@ port_file="$work/profile/DevToolsActivePort"
 for _ in $(seq 60); do
   kill -0 "$pid" 2>/dev/null || { cat "$work/log" >&2; echo "app exited during startup" >&2; exit 1; }
   if [ -s "$port_file" ] && [ -s "$work/profile/uxie.db" ] &&
-    node "$(dirname "$0")/renderer-text.mjs" "$(head -1 "$port_file")" 2>>"$work/log" | grep -q 'No files yet'; then
+    node "$(dirname "$0")/renderer-text.mjs" "$(head -1 "$port_file")" 2>>"$work/log" | grep -qx 'Add PDF'; then
     echo "signature valid, app loaded an empty library"
     exit 0
   fi
