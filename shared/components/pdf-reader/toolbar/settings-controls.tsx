@@ -2,7 +2,11 @@ import { badgeVariants } from "../../ui/badge";
 import { Button } from "../../ui/button";
 import { ScrollArea } from "../../ui/scroll-area";
 import { Switch } from "../../ui/switch";
-import { usePdfSettingsStore } from "../../../lib/store";
+import {
+  usePdfSettingsStore,
+  usePopoverPreferenceStore,
+} from "../../../lib/store";
+import type { PopoverSide } from "../../../lib/popover-placement";
 import { getEngineFromVoice, type TTSVoiceId } from "../../../lib/tts";
 import { BROWSER_VOICES } from "../../../lib/tts/providers/browser-provider";
 import { KOKORO_VOICES } from "../../../lib/tts/providers/kokoro-provider";
@@ -192,6 +196,10 @@ export const SettingsControls = ({
                     <div className="-mx-1 my-1 h-px bg-border" />
                   </>
                 )}
+                <Section title="Selection menu">
+                  <PopoverSideControl />
+                </Section>
+                <div className="-mx-1 my-1 h-px bg-border" />
                 <Section title="Voice">
                   <div
                     role="radiogroup"
@@ -218,6 +226,52 @@ export const SettingsControls = ({
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  );
+};
+
+const POPOVER_SIDES: { side: PopoverSide; label: string }[] = [
+  { side: "bottom", label: "Below text" },
+  { side: "top", label: "Above text" },
+];
+
+const PopoverSideControl = () => {
+  const popoverSide = usePopoverPreferenceStore((state) => state.popoverSide);
+  const setPopoverSide = usePopoverPreferenceStore(
+    (state) => state.setPopoverSide,
+  );
+  return (
+    <div className="px-2 pb-2">
+      <div
+        role="radiogroup"
+        aria-label="Selection menu position"
+        className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-0.5"
+        onKeyDown={(event) => {
+          if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key))
+            return;
+          event.preventDefault();
+          const next = popoverSide === "bottom" ? "top" : "bottom";
+          setPopoverSide(next);
+          event.currentTarget
+            .querySelector<HTMLButtonElement>(`[data-side="${next}"]`)
+            ?.focus();
+        }}
+      >
+        {POPOVER_SIDES.map(({ side, label }) => (
+          <button
+            key={side}
+            type="button"
+            role="radio"
+            data-side={side}
+            aria-checked={popoverSide === side}
+            tabIndex={popoverSide === side ? 0 : -1}
+            onClick={() => setPopoverSide(side)}
+            className="h-7 rounded-md text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-sm"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 };
