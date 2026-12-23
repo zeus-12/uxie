@@ -152,7 +152,13 @@ const BottomToolbar = ({
         clickOutsideToClose: true,
       },
       ...(showPanelToggle
-        ? [{ children: null, icon: <PanelToggle />, clickOutsideToClose: false }]
+        ? [
+            {
+              children: null,
+              icon: <PanelToggle />,
+              clickOutsideToClose: false,
+            },
+          ]
         : []),
     ];
   }, [

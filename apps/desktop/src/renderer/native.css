@@ -3,36 +3,40 @@
 
 :root {
   --radius: 0.625rem;
-  --window-tint: 0.55;
+  --shell: color-mix(in srgb, hsl(var(--muted)) 80%, hsl(var(--background)));
+  --window-tint: 100%;
   --glass-opacity: 0.72;
   --glass-filter: blur(28px) saturate(180%);
-  --glass-shadow:
-    inset 0 0.5px 0 rgb(255 255 255 / 0.55), 0 0 0 0.5px rgb(0 0 0 / 0.14),
-    0 10px 32px -6px rgb(0 0 0 / 0.24);
+  --glass-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.55),
+    0 0 0 0.5px rgb(0 0 0 / 0.14), 0 10px 32px -6px rgb(0 0 0 / 0.24);
 }
 
 :root.dark {
-  --window-tint: 0.45;
-  --glass-shadow:
-    inset 0 0 0 0.5px rgb(255 255 255 / 0.16), 0 0 0 0.5px rgb(0 0 0 / 0.6),
-    0 10px 32px -6px rgb(0 0 0 / 0.55);
+  --shell: color-mix(in srgb, hsl(var(--muted)) 40%, hsl(var(--background)));
+  --glass-opacity: 0.86;
+  --glass-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.16),
+    0 0 0 0.5px rgb(0 0 0 / 0.6), 0 10px 32px -6px rgb(0 0 0 / 0.55);
+}
+
+:root[data-platform="darwin"][data-translucent] {
+  --window-tint: 80%;
+}
+:root[data-platform="darwin"][data-translucent].dark {
+  --window-tint: 50%;
 }
 
 @media (prefers-reduced-transparency: reduce) {
   :root,
-  :root.dark {
-    --window-tint: 1;
+  :root.dark,
+  :root[data-platform="darwin"][data-translucent] {
+    --window-tint: 100%;
     --glass-opacity: 1;
     --glass-filter: none;
   }
 }
 
-/* Presets bring their own accent; the neutral themes follow System Settings. */
-:root[data-system-accent]:is(
-    [data-theme="light"],
-    [data-theme="dark"],
-    [data-theme="system"]
-  ) {
+/* Presets bring their own accent; the default theme follows System Settings. */
+:root[data-system-accent]:is([data-theme="light"], [data-theme="dark"]) {
   --primary: var(--system-accent);
   --primary-foreground: var(--system-accent-foreground);
   --ring: var(--system-accent);
@@ -46,7 +50,7 @@ html,
   background: transparent;
 }
 body {
-  background: hsl(var(--background) / var(--window-tint));
+  background: color-mix(in srgb, var(--shell) var(--window-tint), transparent);
 }
 
 button,
@@ -143,7 +147,7 @@ textarea,
   backdrop-filter: none;
 }
 [data-slot="dialog"] {
-  --glass-opacity: 0.86;
+  --glass-opacity: 0.96;
   border-radius: 18px;
 }
 
@@ -181,43 +185,38 @@ textarea,
   --tw-ring-offset-width: 0px;
 }
 
+[data-slot="dialog"] [data-slot="field"] {
+  border-color: hsl(var(--input));
+  background: hsl(var(--background));
+}
+
 [data-slot="tabs-list"] {
-  height: 32px;
-  border-radius: 9999px;
   background: hsl(var(--foreground) / 0.07);
-  padding: 3px;
 }
-[data-slot="tabs-trigger"] {
-  height: 26px;
-  border-radius: 9999px;
-  padding-inline: 14px;
+
+.reader-canvas {
+  border-top: 1px solid hsl(var(--foreground) / 0.08);
+  background: color-mix(
+    in srgb,
+    hsl(var(--foreground)) 7%,
+    hsl(var(--background))
+  );
 }
-[data-slot="tabs-trigger"] svg {
-  width: 16px;
-  height: 16px;
-}
-[data-slot="tabs-trigger"][data-state="active"] {
-  background: hsl(var(--popover));
-  box-shadow:
-    0 0 0 0.5px rgb(0 0 0 / 0.08),
-    0 1px 3px rgb(0 0 0 / 0.16);
-}
-.dark [data-slot="tabs-trigger"][data-state="active"] {
-  background: hsl(var(--foreground) / 0.16);
+.dark .reader-canvas {
+  background: hsl(var(--background));
 }
 
 [data-slot="sidebar"] {
   background: transparent;
+  padding: 0 8px 8px 0;
 }
 [data-slot="sidebar"] > .app-drag {
   height: 52px;
-  justify-content: center;
+  padding-inline: 0;
 }
 [data-slot="sidebar-content"] {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
 }
 
 [data-slot="doc-card"] {

@@ -106,7 +106,7 @@ const IndividualFlashcard = ({
         />
       )}
 
-      <div className="flex shrink-0 items-center justify-between pt-3 text-[13px] text-muted-foreground">
+      <div className="flex shrink-0 items-center justify-between py-3 text-[13px] text-muted-foreground">
         <button
           type="button"
           className="flex items-center gap-1 py-1 transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-60"

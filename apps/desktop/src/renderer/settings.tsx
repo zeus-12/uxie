@@ -8,9 +8,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@uxie/shared/components/ui/dialog";
+import { Input } from "@uxie/shared/components/ui/input";
 import { Label } from "@uxie/shared/components/ui/label";
 import { Spinner } from "@uxie/shared/components/ui/spinner";
+import { Switch } from "@uxie/shared/components/ui/switch";
 import { ThemePicker } from "@uxie/shared/components/theme/theme-controls";
+import { useWindowSettingsStore } from "@uxie/shared/lib/store";
 import type { Settings } from "../ipc-contract";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -43,26 +46,57 @@ function SettingsGroup({
 function SettingsField({
   id,
   label,
+  hint,
   onChange,
   ...input
 }: {
   id: string;
   label: string;
+  hint: string;
   value: string;
-  placeholder: string;
   type?: "text" | "password";
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="flex h-11 items-center gap-4 px-3">
-      <Label htmlFor={id} className="shrink-0 font-normal">
+    <div className="grid grid-cols-[5.5rem_1fr] items-center gap-x-3 gap-y-1.5 p-3">
+      <Label htmlFor={id} className="font-normal">
         {label}
       </Label>
-      <input
+      <Input
         id={id}
-        className="h-full min-w-0 flex-1 bg-transparent text-right text-sm outline-none placeholder:text-muted-foreground"
+        aria-describedby={`${id}-hint`}
+        autoComplete="off"
+        spellCheck={false}
         onChange={(e) => onChange(e.target.value)}
         {...input}
+      />
+      <p
+        id={`${id}-hint`}
+        className="col-start-2 text-xs text-muted-foreground"
+      >
+        {hint}
+      </p>
+    </div>
+  );
+}
+
+function TranslucentWindowRow() {
+  const { translucent, setTranslucent } = useWindowSettingsStore();
+  return (
+    <div className="flex items-center justify-between gap-4 p-3">
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="translucent" className="font-normal">
+          Translucent window
+        </Label>
+        <p id="translucent-hint" className="text-xs text-muted-foreground">
+          Lets your desktop show through. Works with any mode or theme.
+        </p>
+      </div>
+      <Switch
+        id="translucent"
+        aria-describedby="translucent-hint"
+        checked={translucent}
+        onCheckedChange={setTranslucent}
       />
     </div>
   );
@@ -124,6 +158,9 @@ export function SettingsDialog({
             <div className="p-3">
               <ThemePicker />
             </div>
+            {document.documentElement.dataset.platform === "darwin" && (
+              <TranslucentWindowRow />
+            )}
           </SettingsGroup>
 
           <SettingsGroup
@@ -140,14 +177,14 @@ export function SettingsDialog({
                   id="baseUrl"
                   label="Base URL"
                   value={settings.llm.baseUrl}
-                  placeholder="http://localhost:11434/v1"
+                  hint="For example http://localhost:11434/v1 for Ollama"
                   onChange={(baseUrl) => patchLlm({ baseUrl })}
                 />
                 <SettingsField
                   id="model"
                   label="Model"
                   value={settings.llm.model}
-                  placeholder="llama3.1"
+                  hint="For example llama3.1"
                   onChange={(model) => patchLlm({ model })}
                 />
                 <SettingsField
@@ -155,7 +192,7 @@ export function SettingsDialog({
                   label="API key"
                   type="password"
                   value={settings.llm.apiKey}
-                  placeholder="Optional"
+                  hint="Leave empty if your endpoint doesn’t need one"
                   onChange={(apiKey) => patchLlm({ apiKey })}
                 />
               </>

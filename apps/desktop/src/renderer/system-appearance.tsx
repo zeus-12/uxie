@@ -1,11 +1,12 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { useTheme } from "@uxie/shared/components/theme/theme-provider";
-import type { ResolvedTheme } from "@uxie/shared/lib/theme";
+import { useWindowSettingsStore } from "@uxie/shared/lib/store";
+import { PRESET_TOKENS } from "@uxie/shared/lib/theme";
 import { accentTokens } from "./accent";
 
-function backgroundOf(theme?: ResolvedTheme): string {
+function backgroundOf(dataTheme: string): string {
   const probe = document.createElement("div");
-  if (theme) probe.dataset.theme = theme;
+  probe.dataset.theme = dataTheme;
   probe.style.background = "hsl(var(--background))";
   probe.hidden = true;
   document.body.appendChild(probe);
@@ -15,25 +16,21 @@ function backgroundOf(theme?: ResolvedTheme): string {
 }
 
 export function SystemAppearance() {
-  const { theme, resolvedTheme, storedThemeApplied } = useTheme();
+  const { mode, preset, storedThemeApplied } = useTheme();
+  const translucent = useWindowSettingsStore((s) => s.translucent);
 
   useEffect(() => {
     if (!storedThemeApplied) return;
-    if (theme === "system") {
-      window.uxieAPI.setWindowAppearance({
-        mode: "system",
-        light: backgroundOf("light"),
-        dark: backgroundOf("dark"),
-      });
-      return;
-    }
-    const background = backgroundOf();
     window.uxieAPI.setWindowAppearance({
-      mode: resolvedTheme,
-      light: background,
-      dark: background,
+      mode,
+      light: backgroundOf(PRESET_TOKENS[preset].light),
+      dark: backgroundOf(PRESET_TOKENS[preset].dark),
     });
-  }, [theme, resolvedTheme, storedThemeApplied]);
+  }, [mode, preset, storedThemeApplied]);
+
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-translucent", translucent);
+  }, [translucent]);
 
   useEffect(() => {
     const root = document.documentElement;

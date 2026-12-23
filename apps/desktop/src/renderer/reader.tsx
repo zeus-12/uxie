@@ -6,11 +6,7 @@ import {
   type ElementRef,
 } from "react";
 import { createId } from "@paralleldrive/cuid2";
-import {
-  ChevronLeftIcon,
-  EllipsisIcon,
-  PanelRightIcon,
-} from "lucide-react";
+import { ChevronLeftIcon, EllipsisIcon, PanelRightIcon } from "lucide-react";
 import workerSrc from "pdfjs-dist/legacy/build/pdf.worker.min.js?url";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { type ScaledPosition } from "react-pdf-highlighter";
@@ -264,7 +260,9 @@ function ReaderContent({
       },
       {
         id: "export-pdf",
-        label: isExporting ? "Exporting Annotated PDF…" : "Export Annotated PDF…",
+        label: isExporting
+          ? "Exporting Annotated PDF…"
+          : "Export Annotated PDF…",
         enabled: !isExporting,
       },
       "separator",
@@ -279,7 +277,8 @@ function ReaderContent({
   const sidebarHidden = usePdfSettingsStore((s) => s.sidebarHidden);
   const toggleSidebar = usePdfSettingsStore((s) => s.toggleSidebar);
   const setSidebarHidden = (hidden: boolean) => {
-    if (usePdfSettingsStore.getState().sidebarHidden !== hidden) toggleSidebar();
+    if (usePdfSettingsStore.getState().sidebarHidden !== hidden)
+      toggleSidebar();
   };
   useEffect(() => {
     if (sidebarHidden) sidebarPanelRef.current?.collapse();
@@ -352,7 +351,7 @@ function ReaderContent({
   ) {
     const hlId = createId();
     const isText = !content.image;
-    const selectedText = isText ? (content.text ?? null) : null;
+    const selectedText = isText ? content.text ?? null : null;
     setHighlights((prev) => [
       ...prev,
       { id: hlId, position, color, text: selectedText },
@@ -511,7 +510,7 @@ function ReaderContent({
               <PanelRightIcon className="size-[18px]" />
             </ToolbarButton>
           </header>
-          <div className="relative flex-1 overflow-hidden bg-background">
+          <div className="reader-canvas relative flex-1 overflow-hidden">
             <BookmarkAnnouncer announcement={bookmarkAnnouncement} />
             {error && (
               <p
@@ -534,7 +533,11 @@ function ReaderContent({
                   highlights={highlights}
                   showAiFeatures={doc.isVectorised}
                   addHighlight={({ content, position, color }) =>
-                    void addHighlight(position as ScaledPosition, content, color)
+                    void addHighlight(
+                      position as ScaledPosition,
+                      content,
+                      color,
+                    )
                   }
                   deleteHighlight={(hid) => void deleteHighlight(hid)}
                   recolorHighlight={(hid, color) =>
@@ -581,7 +584,7 @@ function ReaderContent({
           </div>
         </div>
       </ResizablePanel>
-      <ResizableHandle className="bg-foreground/10" />
+      <ResizableHandle className="w-2 bg-transparent after:inset-y-auto after:top-1/2 after:h-16 after:-translate-y-1/2 after:rounded-full after:bg-muted-foreground/50 after:transition-colors hover:after:bg-primary" />
       <ResizablePanel
         ref={sidebarPanelRef}
         defaultSize={45}
