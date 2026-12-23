@@ -1,15 +1,19 @@
 appId: com.uxie.desktop
 productName: Uxie
+copyright: Copyright © 2026 Uxie
 # Include the arch so per-arch DMGs don't overwrite each other.
 artifactName: ${productName}-${version}-${arch}.dmg
-# Native modules (added from Phase 2 onward) are rebuilt explicitly, so don't
-# let electron-builder rebuild them itself — that path is flaky under pnpm.
+# Native modules are rebuilt explicitly: electron-builder's own rebuild is flaky under pnpm.
 npmRebuild: false
+electronLanguages: [en]
 directories:
   buildResources: build
   output: dist
 files:
   - out/**/*
+  - "!**/*.map"
+  - "!**/node_modules/better-sqlite3/{deps,src}/**"
+  - "!**/node_modules/pdfjs-dist/{cmaps,image_decoders,legacy/image_decoders,legacy/web,lib,standard_fonts,web}/**"
 # sqlite-vec is a loadable SQLite extension (.dylib) — it must be a real file on
 # disk (not inside the asar) so better-sqlite3 can loadExtension it.
 asarUnpack:
@@ -19,18 +23,31 @@ asarUnpack:
 extraResources:
   - from: drizzle
     to: drizzle
+fileAssociations:
+  - ext: pdf
+    name: PDF document
+    role: Viewer
+    rank: Alternate
+forceCodeSigning: true
 mac:
-  # App icon: the UXIE logo on a rounded tile. Regenerate with
-  # `bash scripts/generate-icons.sh` (source: shared/assets/brand/app-icon.svg).
   icon: build/icon.icns
+  # Self-signed: a stable identity keeps keychain access across updates, unlike ad-hoc.
+  identity: Uxie Signing
+  hardenedRuntime: false
   target:
     - dmg
   category: public.app-category.education
 dmg:
+  title: Uxie
+  background: build/dmg-background.png
+  iconSize: 104
+  window:
+    width: 540
+    height: 380
   contents:
-    - x: 130
-      y: 220
-    - x: 410
-      y: 220
+    - x: 140
+      y: 190
+    - x: 400
+      y: 190
       type: link
       path: /Applications

@@ -1,0 +1,10 @@
+{
+  "name": "uxie-verify",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@playwright/test": "^1.58.2",
+    "playwright": "^1.58.2",
+    "tsx": "^4.23.15"
+  }
+}

@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Cut a release with a single version input:
-#   pnpm release 0.1.1
-# Bumps apps/desktop/package.json, commits, tags v0.1.1, and pushes branch + tag.
-# Pushing the tag is what triggers the GitHub Actions release build.
 set -euo pipefail
 
 if [ $# -ne 1 ]; then
@@ -12,6 +8,11 @@ fi
 
 v="${1#v}"   # accept either 0.1.1 or v0.1.1
 tag="v$v"
+
+if [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "version must look like 0.1.1 (the app's update check can't compare anything else)" >&2
+  exit 1
+fi
 
 branch="$(git rev-parse --abbrev-ref HEAD)"
 if [ "$branch" != "main" ]; then
@@ -24,10 +25,16 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
+git fetch --quiet origin main
+if ! git merge-base --is-ancestor origin/main HEAD; then
+  echo "main is behind origin — pull first" >&2
+  exit 1
+fi
+
 (cd apps/desktop && npm version "$v" --no-git-tag-version)
 git commit -am "release $tag"
 git tag "$tag"
-git push
-git push origin "$tag"
+git push --atomic origin main "$tag"
 
-echo "pushed $tag — watch the build in the Actions tab"
+echo "pushed $tag — building in the Actions tab"
+bash "$(dirname "$0")/bump-cask.sh" "$v"

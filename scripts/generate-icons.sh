@@ -1,15 +1,4 @@
 #!/usr/bin/env bash
-# Regenerate every raster icon for both apps from the vector sources in
-#   shared/assets/brand/
-#     logo.svg      full logo (mark + wordmark), theme-adaptive
-#     favicon.svg   circular badge, theme-adaptive (blue on light tabs, white on dark)
-#     app-icon.svg  full logo on a white rounded tile (macOS dock icon)
-#
-# Outputs:
-#   apps/web/public/  logo.svg, favicon.svg, favicon.ico, apple-touch-icon.png,
-#                     icon-192.png, icon-512.png
-#   apps/desktop/build/  icon.icns, icon.png
-#
 # Requires: rsvg-convert (brew install librsvg), iconutil (macOS), python3 + Pillow.
 set -euo pipefail
 
@@ -20,15 +9,12 @@ BUILD="$ROOT/apps/desktop/build"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-# 1) Ship the vector sources the web app serves statically.
 cp "$BRAND/logo.svg"    "$PUB/logo.svg"
 cp "$BRAND/favicon.svg" "$PUB/favicon.svg"
 
-# 2) Rasters rendered from those vectors.
 rsvg-convert -w 256 -h 256 "$BRAND/favicon.svg" -o "$TMP/fav.png"   # light variant of the badge
 rsvg-convert -w 1024        "$BRAND/logo.svg"    -o "$TMP/logo.png"  # full logo, transparent
 
-# 3) macOS .icns from the white-tile app icon.
 mkdir -p "$TMP/icon.iconset"
 gen() { rsvg-convert -w "$1" -h "$1" "$BRAND/app-icon.svg" -o "$TMP/icon.iconset/$2"; }
 gen 16 icon_16x16.png;    gen 32 icon_16x16@2x.png
@@ -38,8 +24,9 @@ gen 256 icon_256x256.png; gen 512 icon_256x256@2x.png
 gen 512 icon_512x512.png; gen 1024 icon_512x512@2x.png
 iconutil -c icns "$TMP/icon.iconset" -o "$BUILD/icon.icns"
 rsvg-convert -w 1024 -h 1024 "$BRAND/app-icon.svg" -o "$BUILD/icon.png"
+rsvg-convert "$BRAND/dmg-background.svg" -o "$BUILD/dmg-background.png"
+rsvg-convert --zoom 2 "$BRAND/dmg-background.svg" -o "$BUILD/dmg-background@2x.png"
 
-# 4) favicon.ico + opaque app tiles (apple-touch / PWA) via Pillow.
 python3 - "$TMP" "$PUB" <<'PY'
 import sys
 from PIL import Image
@@ -64,4 +51,4 @@ PY
 
 echo "Regenerated brand assets:"
 echo "  $PUB/{logo.svg, favicon.svg, favicon.ico, apple-touch-icon.png, icon-192.png, icon-512.png}"
-echo "  $BUILD/{icon.icns, icon.png}"
+echo "  $BUILD/{icon.icns, icon.png, dmg-background.png, dmg-background@2x.png}"
