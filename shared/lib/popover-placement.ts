@@ -99,15 +99,13 @@ function textRects(range: Range): DOMRect[] {
 
 export function selectionAnchor(selection: Selection | null): AnchorSource | null {
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
-  const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+  const { anchorNode, focusNode, focusOffset } = selection;
   if (!anchorNode || !focusNode) return null;
   const range = selection.getRangeAt(0).cloneRange();
   const focus = range.cloneRange();
   focus.setStart(focusNode, focusOffset);
   focus.collapse(true);
-  const backward =
-    anchorNode.compareDocumentPosition(focusNode) & Node.DOCUMENT_POSITION_PRECEDING ||
-    (anchorNode === focusNode && focusOffset < anchorOffset);
+  const backward = range.startContainer === focusNode && range.startOffset === focusOffset;
 
   return () => {
     const rects = textRects(range);

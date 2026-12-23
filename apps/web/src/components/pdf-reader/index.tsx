@@ -12,6 +12,7 @@ import { useRouter } from "next/router";
 import { type PDFDocumentProxy } from "pdfjs-dist";
 
 import { toast } from "sonner";
+import { MAX_SAVED_HIGHLIGHT_TEXT } from "@uxie/shared/lib/highlights";
 
 const DocViewer = ({
   canEdit,
@@ -121,7 +122,9 @@ const DocViewer = ({
       pageNumber: position.pageNumber,
       rects: position.rects,
       color,
-      ...(isTextHighlight && content.text
+      ...(isTextHighlight &&
+      content.text &&
+      content.text.length <= MAX_SAVED_HIGHLIGHT_TEXT
         ? { selectedText: content.text }
         : {}),
     });
@@ -168,10 +171,10 @@ const DocViewer = ({
       <ReaderHeader title={doc.title} canEdit={canEdit} documentId={docId} />
       <div className="relative h-full w-full">
         <PdfReader
-          deleteHighlight={deleteHighlight}
-          recolorHighlight={recolorHighlight}
+          deleteHighlight={canEdit ? deleteHighlight : undefined}
+          recolorHighlight={canEdit ? recolorHighlight : undefined}
           doc={doc}
-          addHighlight={addHighlight}
+          addHighlight={canEdit ? addHighlight : undefined}
           onPdfDocumentChange={onPdfDocumentChange}
         />
       </div>

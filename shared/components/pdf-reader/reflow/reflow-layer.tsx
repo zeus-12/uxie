@@ -783,6 +783,11 @@ export const ReflowLayer = forwardRef<ReflowLayerApi, Props>(function ReflowLaye
     return () => root.removeEventListener("scroll", onScroll);
   }, [viewer, visible, topAnchor]);
 
+  const highlightContent =
+    highlightTip.tip && renderHighlight
+      ? renderHighlight(highlightTip.tip.id, highlightTip.close)
+      : null;
+
   return (
     <div
       ref={attachScroller}
@@ -798,9 +803,9 @@ export const ReflowLayer = forwardRef<ReflowLayerApi, Props>(function ReflowLaye
           marks={marksByPage.get(loaded.page.pageNumber)!}
         />
       ))}
-      {highlightTip.tip && renderHighlight && (
+      {highlightTip.tip && highlightContent && (
         <AnchoredPopover key={highlightTip.tip.id} ref={highlightTip.popoverRef} anchor={highlightTip.tip.anchor}>
-          {renderHighlight(highlightTip.tip.id, highlightTip.close)}
+          {highlightContent}
         </AnchoredPopover>
       )}
       {selectionTip.tip && renderSelection && (

@@ -5,6 +5,7 @@ import { getArticleBlockText } from "@/server/article/extract";
 import { CollaboratorRole, HighlightTypeEnum } from "@prisma/client";
 import { TRPCError } from "@trpc/server";
 import { HIGHLIGHT_COLORS } from "@uxie/shared/lib/highlight-colors";
+import { MAX_SAVED_HIGHLIGHT_TEXT } from "@uxie/shared/lib/highlights";
 
 const highlightColor = z.enum(HIGHLIGHT_COLORS);
 
@@ -130,7 +131,7 @@ export const highlightRouter = createTRPCRouter({
         pageNumber: z.number(),
         type: z.nativeEnum(HighlightTypeEnum),
         color: highlightColor,
-        selectedText: z.string().max(20_000).optional(),
+        selectedText: z.string().max(MAX_SAVED_HIGHLIGHT_TEXT).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {

@@ -94,6 +94,70 @@ function selectionInfoFor(range: Range): SelectionInfo | null {
   return { blockIndex, offsetInBlock: before.toString().length, pageNumber };
 }
 
+function textLayerCharAt(
+  page: Element,
+  pageNumber: number,
+  x: number,
+  y: number,
+): SelectionInfo | null {
+  const blocks = [...page.querySelectorAll('span[role="presentation"]')];
+  const char = document.createRange();
+  for (const [blockIndex, block] of blocks.entries()) {
+    const box = block.getBoundingClientRect();
+    if (x < box.left || x > box.right || y < box.top || y > box.bottom) continue;
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    let offset = 0;
+    for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+      for (let i = 0; i < node.length; i++) {
+        char.setStart(node, i);
+        char.setEnd(node, i + 1);
+        const r = char.getBoundingClientRect();
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+          return { blockIndex, offsetInBlock: offset + i, pageNumber };
+        }
+      }
+      offset += node.length;
+    }
+  }
+  return null;
+}
+
+function highlightStartInTextLayer(
+  viewer: HighlighterInstance["viewer"] | undefined,
+  highlight: ReaderHighlight,
+): SelectionInfo | null {
+  const fallbackPage = getHighlightPageNumber(highlight.position);
+  const onPage = highlight.position.rects.map((rect) => ({
+    rect,
+    pageNumber: rect.pageNumber ?? fallbackPage,
+  }));
+  const firstPage = Math.min(
+    ...onPage.flatMap(({ pageNumber }) => (pageNumber ? [pageNumber] : [])),
+  );
+  const page = viewer?.getPageView(firstPage - 1)?.div;
+  if (!page) return null;
+  const box = page.getBoundingClientRect();
+  const starts = onPage.flatMap(({ rect, pageNumber }) => {
+    const { x1, y1, y2, width, height } = rect;
+    if (pageNumber !== firstPage || x1 === undefined || y1 === undefined || y2 === undefined || !width || !height) {
+      return [];
+    }
+    const sx = box.width / width;
+    const sy = box.height / height;
+    const info = textLayerCharAt(page, firstPage, box.left + x1 * sx + 1, box.top + ((y1 + y2) / 2) * sy);
+    return info ? [info] : [];
+  });
+  return starts.reduce<SelectionInfo | null>(
+    (first, info) =>
+      !first ||
+      info.blockIndex < first.blockIndex ||
+      (info.blockIndex === first.blockIndex && info.offsetInBlock < first.offsetInBlock)
+        ? info
+        : first,
+    null,
+  );
+}
+
 function areaAnchor(
   viewer: HighlighterInstance["viewer"] | undefined,
   rect: ScaledRect,
@@ -132,13 +196,13 @@ const PdfHighlighter = ({
   highlights: ReaderHighlight[];
   pdfScaleValue: string;
   highlighterRef?: (instance: HighlighterInstance | null) => void;
-  addHighlight: (args: {
+  addHighlight?: (args: {
     content: { text?: string; image?: string };
     position: IHighlight["position"];
     color: HighlightColor;
   }) => void;
-  deleteHighlight: (id: string) => void;
-  recolorHighlight: (id: string, color: HighlightColor) => void;
+  deleteHighlight?: (id: string) => void;
+  recolorHighlight?: (id: string, color: HighlightColor) => void;
   updateAreaHighlight: (
     id: string,
     boundingRect: Rect,
@@ -327,16 +391,27 @@ const PdfHighlighter = ({
           color={highlight.color}
           onRead={
             text
-              ? () =>
+              ? () => {
+                  const start = highlightStartInTextLayer(
+                    highlighterInstanceRef.current?.viewer,
+                    highlight,
+                  );
+                  if (!start) {
+                    toast.error("Couldn't find this highlight's text on the page");
+                    return;
+                  }
                   void readSelectedText({
                     text,
                     readingMode: READING_MODE.TEXT,
-                    selectionPageNumber: getHighlightPageNumber(highlight.position) ?? undefined,
-                  })
+                    selectionBlockIndex: start.blockIndex,
+                    selectionOffsetInBlock: start.offsetInBlock,
+                    selectionPageNumber: start.pageNumber,
+                  });
+                }
               : undefined
           }
-          onRecolor={(color) => recolorHighlight(id, color)}
-          onDelete={() => deleteHighlight(id)}
+          onRecolor={recolorHighlight && ((color) => recolorHighlight(id, color))}
+          onDelete={deleteHighlight && (() => deleteHighlight(id))}
           onAskAi={askAi}
           close={close}
         />
@@ -354,14 +429,17 @@ const PdfHighlighter = ({
   ) => (
     <TextSelectionPopover
       text={text}
-      onHighlight={(color) => {
-        void resolvePosition()
-          .then((position) => {
-            if (!position) throw new Error("no position");
-            addHighlight({ content: { text }, position, color });
-          })
-          .catch(() => toast.error("Couldn't create the highlight"));
-      }}
+      onHighlight={
+        addHighlight &&
+        ((color) => {
+          void resolvePosition()
+            .then((position) => {
+              if (!position) throw new Error("no position");
+              addHighlight({ content: { text }, position, color });
+            })
+            .catch(() => toast.error("Couldn't create the highlight"));
+        })
+      }
       onRead={() =>
         void readSelectedText({
           text,
@@ -455,8 +533,10 @@ const PdfHighlighter = ({
     ) : selection?.kind === "area" ? (
       <TextSelectionPopover
         image={selection.image}
-        onHighlight={(color) =>
-          addHighlight({ content: { image: selection.image }, position: selection.position, color })
+        onHighlight={
+          addHighlight &&
+          ((color) =>
+            addHighlight({ content: { image: selection.image }, position: selection.position, color }))
         }
         onAttach={
           stageImageAttachment
@@ -552,7 +632,7 @@ const PdfHighlighter = ({
       {pageRoot &&
         createPortal(
           <>
-            {highlightTip.tip && (
+            {highlightTip.tip && highlightById.has(highlightTip.tip.id) && (
               <AnchoredPopover
                 key={highlightTip.tip.id}
                 ref={highlightTip.popoverRef}

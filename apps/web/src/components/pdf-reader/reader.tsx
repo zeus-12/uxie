@@ -31,9 +31,9 @@ const PdfReader = ({
   onUpdateReaderState,
   onUpdateAreaHighlight,
 }: {
-  addHighlight: (highlight: AddHighlightType) => Promise<void>;
-  deleteHighlight: (id: string) => void;
-  recolorHighlight: (id: string, color: HighlightColor) => void;
+  addHighlight?: (highlight: AddHighlightType) => Promise<void>;
+  deleteHighlight?: (id: string) => void;
+  recolorHighlight?: (id: string, color: HighlightColor) => void;
   doc: ReaderDoc;
   onPdfDocumentChange?: (pdfDocument: PDFDocumentProxy | null) => void;
   onUpdateReaderState?: (
@@ -153,12 +153,14 @@ const PdfReader = ({
               pdfDocument={pdfDocument}
               highlights={highlights}
               showAiFeatures={doc.isVectorised}
-              addHighlight={({ content, position, color }) =>
-                void addHighlight({
-                  content,
-                  position: position as AddHighlightType["position"],
-                  color,
-                })
+              addHighlight={
+                addHighlight &&
+                (({ content, position, color }) =>
+                  void addHighlight({
+                    content,
+                    position: position as AddHighlightType["position"],
+                    color,
+                  }))
               }
               deleteHighlight={deleteHighlight}
               recolorHighlight={recolorHighlight}

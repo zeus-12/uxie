@@ -374,23 +374,33 @@ function ReaderContent({
   }
 
   async function deleteHighlight(hlId: string) {
-    const prev = highlights;
+    const removed = highlights.find((h) => h.id === hlId);
     setHighlights((hs) => hs.filter((h) => h.id !== hlId));
     try {
       await window.uxieAPI.deleteHighlight(hlId);
     } catch (e) {
-      setHighlights(prev);
+      if (removed) {
+        setHighlights((hs) =>
+          hs.some((h) => h.id === hlId) ? hs : [...hs, removed],
+        );
+      }
       setError(message(e));
     }
   }
 
   async function recolorHighlight(hlId: string, color: HighlightColor) {
-    const prev = highlights;
+    const before = highlights.find((h) => h.id === hlId)?.color;
     setHighlights((hs) => hs.map((h) => (h.id === hlId ? { ...h, color } : h)));
     try {
       await window.uxieAPI.updateHighlightColor(hlId, color);
     } catch (e) {
-      setHighlights(prev);
+      if (before) {
+        setHighlights((hs) =>
+          hs.map((h) =>
+            h.id === hlId && h.color === color ? { ...h, color: before } : h,
+          ),
+        );
+      }
       setError(message(e));
     }
   }

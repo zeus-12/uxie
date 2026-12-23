@@ -1,3 +1,5 @@
+export const MAX_SAVED_HIGHLIGHT_TEXT = 20_000;
+
 type MaybePaged = { pageNumber?: number | null };
 
 /**

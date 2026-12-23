@@ -69,9 +69,27 @@ export const AnchoredPopover = forwardRef<HTMLDivElement, Props>(
       if (!el) return;
       const observer = new ResizeObserver(layout);
       observer.observe(el);
+      let frame = 0;
+      const relayoutSoon = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(layout);
+      };
+      const content = new MutationObserver((records) => {
+        if (records.some((record) => !el.contains(record.target))) relayoutSoon();
+      });
+      if (el.offsetParent) {
+        content.observe(el.offsetParent, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ["style", "class"],
+        });
+      }
       window.addEventListener("resize", layout);
       return () => {
+        cancelAnimationFrame(frame);
         observer.disconnect();
+        content.disconnect();
         window.removeEventListener("resize", layout);
       };
     }, [layout]);
