@@ -77,6 +77,11 @@ textarea,
   user-select: text;
 }
 
+/* pdf.js fits pages to the rounded-up clientWidth, so a fractional width overflows sideways. */
+.reader-canvas .PdfHighlighter {
+  width: round(down, 100%, 1px);
+}
+
 /* Off-screen pages otherwise keep GPU tiles and blend buffers, about 90 MB. */
 .PdfHighlighter .page {
   content-visibility: auto;
