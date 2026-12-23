@@ -41,8 +41,22 @@ export const useChatStore = create<ChatMessageStore>((set) => ({
 
 export type PageColour = (typeof PDF_BACKGROUND_COLOURS)[number] | "theme";
 
+export const ORIGINAL_PAGE_COLOUR = PDF_BACKGROUND_COLOURS[0];
+
+// v1 defaulted to "theme", which inverted PDFs in dark mode without the reader asking for it.
+export function migratePdfPageColour(
+  stored: unknown,
+  version: number,
+): PageColour {
+  if (stored === "theme") return version < 2 ? ORIGINAL_PAGE_COLOUR : "theme";
+  return (
+    PDF_BACKGROUND_COLOURS.find((colour) => colour === stored) ??
+    ORIGINAL_PAGE_COLOUR
+  );
+}
+
 // "#FFF" was the only page colour while the app was light-only; "theme" is still white in light.
-function migratePageColour(stored: unknown): PageColour {
+function migrateArticleBackgroundColour(stored: unknown): PageColour {
   return (
     PDF_BACKGROUND_COLOURS.find(
       (colour) => colour === stored && colour !== PDF_BACKGROUND_COLOURS[0],
@@ -108,7 +122,7 @@ export const usePdfSettingsStore = create<PdfSettingsStore>()(
       rsvpWpm: 300,
       setRsvpWpm: (wpm) => set({ rsvpWpm: wpm }),
 
-      pageColour: "theme",
+      pageColour: ORIGINAL_PAGE_COLOUR,
       setPageColour: (colour) => set({ pageColour: colour }),
 
       reflowOnZoom: false,
@@ -116,10 +130,13 @@ export const usePdfSettingsStore = create<PdfSettingsStore>()(
     }),
     {
       name: "pdf-settings",
-      version: 1,
-      migrate: (persisted) => {
+      version: 2,
+      migrate: (persisted, version) => {
         const state = persisted as PdfSettingsStore;
-        return { ...state, pageColour: migratePageColour(state.pageColour) };
+        return {
+          ...state,
+          pageColour: migratePdfPageColour(state.pageColour, version),
+        };
       },
     },
   ),
@@ -155,7 +172,9 @@ export const useArticleSettingsStore = create<ArticleSettingsStore>()(
         const state = persisted as ArticleSettingsStore;
         return {
           ...state,
-          backgroundColour: migratePageColour(state.backgroundColour),
+          backgroundColour: migrateArticleBackgroundColour(
+            state.backgroundColour,
+          ),
         };
       },
     },
