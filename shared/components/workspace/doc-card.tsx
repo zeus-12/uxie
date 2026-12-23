@@ -52,6 +52,7 @@ export function DocCard({
   lastReadPage,
   onOpen,
   onDelete,
+  onContextMenu,
 }: {
   title: string;
   isCollab: boolean;
@@ -61,6 +62,7 @@ export function DocCard({
   lastReadPage: number | null;
   onOpen: () => void;
   onDelete?: () => void;
+  onContextMenu?: () => void;
 }) {
   const showProgress = lastReadPage !== null && pageCount > 0;
   const readingProgress = showProgress
@@ -68,9 +70,20 @@ export function DocCard({
     : 0;
 
   return (
-    <div className="group block w-full [perspective:800px]">
+    <div
+      data-slot="doc-card"
+      className="group block w-full [perspective:800px]"
+    >
       <div
         onClick={onOpen}
+        onContextMenu={
+          onContextMenu &&
+          ((e) => {
+            e.preventDefault();
+            onContextMenu();
+          })
+        }
+        data-slot="doc-card-body"
         className={cn(
           "relative flex cursor-pointer flex-col overflow-hidden rounded-md bg-card",
           "border border-border shadow-sm",
@@ -80,7 +93,10 @@ export function DocCard({
           "group-hover:[transform:rotateY(-6deg)]",
         )}
       >
-        <div className="relative aspect-[3/4] w-full bg-muted/40">
+        <div
+          data-slot="doc-card-cover"
+          className="relative aspect-[3/4] w-full bg-muted/40"
+        >
           {coverImageUrl ? (
             <img
               src={coverImageUrl}

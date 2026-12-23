@@ -101,6 +101,12 @@ export interface IpcInvokeContract {
 
   "updates:check": { args: []; result: UpdateCheck };
 
+  "window:getState": { args: []; result: WindowState };
+  /** The accent colour from System Settings as `#rrggbb`; null off macOS. */
+  "window:getAccentColor": { args: []; result: string | null };
+  /** Shows a native menu at the pointer; resolves with the chosen item's id. */
+  "menu:popup": { args: [items: PopupMenuItem[]]; result: string | null };
+
   "documents:pickPdf": { args: []; result: PickedPdf | null };
   /** The next PDF opened from outside the window (Finder, Dock, File menu). */
   "documents:takeOpenedPdf": { args: []; result: OpenedPdf | null };
@@ -127,7 +133,8 @@ export interface IpcInvokeContract {
     args: [id: string, png: Uint8Array];
     result: string;
   };
-  "documents:delete": { args: [id: string]; result: void };
+  /** Asks first; false when the user backed out. */
+  "documents:delete": { args: [id: string, title: string]; result: boolean };
   /** Stores a png under the document and returns its `uxie-pdf://image/...` url. */
   "documents:storeImage": {
     args: [docId: string, png: Uint8Array];
@@ -196,7 +203,17 @@ export interface IpcInvokeContract {
   };
 }
 
-export type WindowBackground = { light: string; dark: string };
+export type WindowAppearance = {
+  mode: "light" | "dark" | "system";
+  light: string;
+  dark: string;
+};
+
+export type WindowState = { platform: NodeJS.Platform; fullScreen: boolean };
+
+export type PopupMenuItem =
+  | "separator"
+  | { id: string; label: string; enabled?: boolean };
 
 export type ZoomDirection = "in" | "out" | "reset";
 
@@ -213,7 +230,7 @@ export interface IpcSendContract {
   "chat:start": [streamId: string, docId: string, messages: ChatMessage[]];
   "chat:cancel": [streamId: string];
   "chat:retrieve:reply": [reqId: string, chunks: RetrievedChunk[] | null];
-  "window:setBackground": [background: WindowBackground];
+  "window:setAppearance": [appearance: WindowAppearance];
   "window:zoom": [direction: ZoomDirection];
 }
 
@@ -237,12 +254,18 @@ export interface IpcEventContract {
   "view:zoom": [direction: ZoomDirection];
   "documents:pdfOpened": [];
   "settings:open": [];
+  "window:stateChanged": [];
+  "window:accentColorChanged": [];
 }
 
 export const API_INVOKE = {
   getAppInfo: "app:info",
 
   checkForUpdate: "updates:check",
+
+  getWindowState: "window:getState",
+  getAccentColor: "window:getAccentColor",
+  popupMenu: "menu:popup",
 
   pickPdf: "documents:pickPdf",
   takeOpenedPdf: "documents:takeOpenedPdf",
@@ -291,7 +314,7 @@ export const API_SEND = {
   startChat: "chat:start",
   cancelChat: "chat:cancel",
   chatRetrieveReply: "chat:retrieve:reply",
-  setWindowBackground: "window:setBackground",
+  setWindowAppearance: "window:setAppearance",
   zoomWindow: "window:zoom",
 } as const satisfies Record<string, keyof IpcSendContract>;
 
@@ -311,6 +334,8 @@ export const API_EVENTS = {
   onViewZoom: "view:zoom",
   onPdfOpened: "documents:pdfOpened",
   onOpenSettings: "settings:open",
+  onWindowStateChanged: "window:stateChanged",
+  onAccentColorChanged: "window:accentColorChanged",
 } as const satisfies Record<string, keyof IpcEventContract>;
 
 /** The renderer-facing API, derived method-by-method from the maps above.

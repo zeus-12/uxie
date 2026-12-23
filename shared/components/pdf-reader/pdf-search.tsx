@@ -159,6 +159,7 @@ export function PdfSearch({
   return (
     <form
       role="search"
+      data-surface="floating"
       aria-label="Find in document"
       onSubmit={(event) => event.preventDefault()}
       onKeyDown={handleKeyDown}

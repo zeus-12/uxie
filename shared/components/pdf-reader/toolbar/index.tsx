@@ -41,6 +41,7 @@ const BottomToolbar = ({
   toggleFollowAlong,
   bookmarks,
   onCancelPinDrop,
+  showPanelToggle = true,
 }: {
   pageNumberInView: number;
   currentReadingSpeed: number;
@@ -63,6 +64,7 @@ const BottomToolbar = ({
   toggleFollowAlong: () => void;
   bookmarks?: BookmarkControlsProps;
   onCancelPinDrop?: () => void;
+  showPanelToggle?: boolean;
 }) => {
   const [pageNumber, setPageNumber] = useState(1);
 
@@ -149,11 +151,15 @@ const BottomToolbar = ({
         icon: (panel) => <SettingsControls {...panel} />,
         clickOutsideToClose: true,
       },
-      {
-        children: null,
-        icon: <PanelToggle />,
-        clickOutsideToClose: false,
-      },
+      ...(showPanelToggle
+        ? [
+            {
+              children: null,
+              icon: <PanelToggle />,
+              clickOutsideToClose: false,
+            },
+          ]
+        : []),
     ];
   }, [
     pageNumber,
@@ -177,6 +183,7 @@ const BottomToolbar = ({
     toggleFollowAlong,
     pageColourChangeHandler,
     bookmarks,
+    showPanelToggle,
   ]);
 
   return (

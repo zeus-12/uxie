@@ -13,6 +13,7 @@ files:
   - out/**/*
   - "!**/*.map"
   - "!**/node_modules/better-sqlite3/{deps,src}/**"
+  - "!**/node_modules/better-sqlite3/prebuilds/{linux,linuxmusl,win32}-*.node"
   - "!**/node_modules/pdfjs-dist/{cmaps,image_decoders,legacy/image_decoders,legacy/web,lib,standard_fonts,web}/**"
 # sqlite-vec is a loadable SQLite extension (.dylib) — it must be a real file on
 # disk (not inside the asar) so better-sqlite3 can loadExtension it.

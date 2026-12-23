@@ -1,11 +1,8 @@
-import {
-  AutoTokenizer,
-  type PreTrainedTokenizer,
+import type {
+  PreTrainedTokenizer,
   StyleTextToSpeech2Model,
-  Tensor,
 } from "@huggingface/transformers";
-import { type GenerateOptions, TextSplitterStream } from "kokoro-js";
-import { phonemize } from "phonemizer";
+import type { GenerateOptions } from "kokoro-js";
 import { getDevice, getDeviceType } from "..";
 import { BaseAudioProvider } from "../base-audio-provider";
 import type {
@@ -39,6 +36,10 @@ const STYLE_DIM = 256;
 const MAX_STYLE_INDEX = 509;
 
 const voices = new Map<string, Float32Array>();
+
+const loadTransformers = () => import("@huggingface/transformers");
+const loadKokoro = () => import("kokoro-js");
+const loadPhonemizer = () => import("phonemizer");
 
 function normalizeNumber(value: string): string {
   if (value.includes(".")) return value;
@@ -192,6 +193,7 @@ async function phonemizeForKokoro(
   language: "a" | "b",
   preserveWordBoundaries = false,
 ): Promise<string> {
+  const { phonemize } = await loadPhonemizer();
   const normalized = normalizeForKokoro(text);
   const voice = language === "a" ? "en-us" : "en";
   const parts = splitKeepingMatches(normalized, PUNCTUATION_RUN);
@@ -254,6 +256,7 @@ export class KokoroProvider extends BaseAudioProvider<KokoroVoiceId> {
     const isFromCache = await this.isModelCached();
     this.onLoadProgress?.({ status: isFromCache ? "loading" : "downloading" });
 
+    const { AutoTokenizer, StyleTextToSpeech2Model } = await loadTransformers();
     const device = await getDevice();
     const dtype = await getDeviceType();
     const progress_callback = (data: { status: string; progress?: number }) => {
@@ -297,6 +300,10 @@ export class KokoroProvider extends BaseAudioProvider<KokoroVoiceId> {
       const { model, tokenizer } = this;
       if (!model || !tokenizer) return null;
 
+      const [{ Tensor }, { TextSplitterStream }] = await Promise.all([
+        loadTransformers(),
+        loadKokoro(),
+      ]);
       const splitter = new TextSplitterStream();
       splitter.push(text);
       const chunks = [...splitter];

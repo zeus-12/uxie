@@ -301,3 +301,18 @@ export const usePopoverPreferenceStore = create<PopoverPreferenceStore>()(
     { name: "popover-preference" },
   ),
 );
+
+interface WindowSettingsStore {
+  translucent: boolean;
+  setTranslucent: (translucent: boolean) => void;
+}
+
+export const useWindowSettingsStore = create<WindowSettingsStore>()(
+  persist(
+    (set) => ({
+      translucent: false,
+      setTranslucent: (translucent) => set({ translucent }),
+    }),
+    { name: "window-settings" },
+  ),
+);

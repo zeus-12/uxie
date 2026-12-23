@@ -133,6 +133,7 @@ export const ToolbarPopover = ({
             )}
             ref={refs.setFloating}
             style={floatingStyles}
+            data-surface="floating"
             role="dialog"
             aria-label={label}
             onClick={(e) => e.stopPropagation()}

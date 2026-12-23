@@ -1,0 +1,262 @@
+/* Desktop-only skin for the shared components, keyed off their data-slot and
+   data-surface attributes so web keeps its own look. */
+
+:root {
+  --radius: 0.625rem;
+  --shell: color-mix(in srgb, hsl(var(--muted)) 80%, hsl(var(--background)));
+  --window-tint: 100%;
+  --glass-opacity: 0.72;
+  --glass-filter: blur(28px) saturate(180%);
+  --glass-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.55),
+    0 0 0 0.5px rgb(0 0 0 / 0.14), 0 10px 32px -6px rgb(0 0 0 / 0.24);
+}
+
+:root.dark {
+  --shell: color-mix(in srgb, hsl(var(--muted)) 40%, hsl(var(--background)));
+  --glass-opacity: 0.86;
+  --glass-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.16),
+    0 0 0 0.5px rgb(0 0 0 / 0.6), 0 10px 32px -6px rgb(0 0 0 / 0.55);
+}
+
+:root[data-platform="darwin"][data-translucent] {
+  --window-tint: 80%;
+}
+:root[data-platform="darwin"][data-translucent].dark {
+  --window-tint: 50%;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root.dark,
+  :root[data-platform="darwin"][data-translucent] {
+    --window-tint: 100%;
+    --glass-opacity: 1;
+    --glass-filter: none;
+  }
+}
+
+/* Presets bring their own accent; the default theme follows System Settings. */
+:root[data-system-accent]:is([data-theme="light"], [data-theme="dark"]) {
+  --primary: var(--system-accent);
+  --primary-foreground: var(--system-accent-foreground);
+  --ring: var(--system-accent);
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+}
+html,
+#root {
+  background: transparent;
+}
+body {
+  background: color-mix(in srgb, var(--shell) var(--window-tint), transparent);
+}
+
+button,
+[role="button"],
+[role="tab"],
+[data-slot="doc-card-body"],
+label,
+summary,
+a {
+  cursor: default !important;
+}
+#root,
+[data-surface] {
+  user-select: none;
+}
+input,
+textarea,
+[contenteditable="true"],
+.prose,
+.ProseMirror,
+.textLayer,
+.reflow-layer,
+.select-text {
+  user-select: text;
+}
+
+/* pdf.js fits pages to the rounded-up clientWidth, so a fractional width overflows sideways. */
+.reader-canvas .PdfHighlighter {
+  width: round(down, 100%, 1px);
+}
+
+/* Off-screen pages otherwise keep GPU tiles and blend buffers, about 90 MB. */
+.PdfHighlighter .page {
+  content-visibility: auto;
+}
+
+.window-toolbar {
+  display: flex;
+  height: 52px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px;
+}
+:root[data-platform="darwin"]:not([data-fullscreen]) .window-toolbar {
+  padding-left: 84px;
+}
+
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background: hsl(var(--foreground) / 0.25) content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: hsl(var(--foreground) / 0.45);
+}
+
+[data-surface="floating"],
+[data-surface="toolbar"]::before,
+.bn-toolbar,
+.bn-suggestion-menu,
+.bn-container .mantine-Menu-dropdown,
+[data-sonner-toast][data-styled="true"] {
+  border-color: transparent !important;
+  background: hsl(var(--popover) / var(--glass-opacity)) !important;
+  box-shadow: var(--glass-shadow) !important;
+  backdrop-filter: var(--glass-filter);
+}
+
+/* The glass sits on a pseudo-element: a backdrop-filter on the toolbar itself
+   would stop the panels that open inside it from blurring the page. */
+[data-surface="toolbar"] {
+  isolation: isolate;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+[data-surface="toolbar"]::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  content: "";
+}
+[data-surface="toolbar"] > * {
+  border-color: transparent;
+}
+
+[data-slot="dialog-overlay"] {
+  background: rgb(0 0 0 / 0.22);
+  backdrop-filter: none;
+}
+[data-slot="dialog"] {
+  --glass-opacity: 0.96;
+  border-radius: 18px;
+}
+
+[data-slot="menu-item"] {
+  border-radius: 6px;
+  padding-block: 4px;
+}
+[data-slot="menu-item"][data-highlighted] {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+[data-slot="menu-item"][data-highlighted] svg {
+  color: inherit;
+}
+[data-slot="tooltip"] {
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+[data-slot="button"][data-size="default"],
+[data-slot="button"][data-size="sm"] {
+  height: 28px;
+  border-radius: 7px;
+  padding-inline: 12px;
+}
+[data-slot="field"] {
+  border-color: transparent;
+  background: hsl(var(--foreground) / 0.07);
+}
+[data-slot="field"]:not(.rounded-full) {
+  height: 30px;
+  border-radius: 7px;
+}
+[data-slot="field"]:focus-visible {
+  --tw-ring-offset-width: 0px;
+}
+
+[data-slot="dialog"] [data-slot="field"] {
+  border-color: hsl(var(--input));
+  background: hsl(var(--background));
+}
+
+[data-slot="tabs-list"] {
+  background: hsl(var(--foreground) / 0.07);
+}
+
+.reader-canvas {
+  border-top: 1px solid hsl(var(--foreground) / 0.08);
+  background: color-mix(
+    in srgb,
+    hsl(var(--foreground)) 7%,
+    hsl(var(--background))
+  );
+}
+.dark .reader-canvas {
+  background: hsl(var(--background));
+}
+
+[data-slot="sidebar"] {
+  background: transparent;
+  padding: 0 8px 8px 0;
+}
+[data-slot="sidebar"] > .app-drag {
+  height: 52px;
+  padding-inline: 0;
+}
+[data-slot="sidebar-content"] {
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+[data-slot="doc-card"] {
+  perspective: none;
+}
+[data-slot="doc-card-body"] {
+  overflow: visible;
+  transform-style: flat;
+  border: 0;
+  background: none;
+  box-shadow: none !important;
+  transform: none !important;
+}
+[data-slot="doc-card-cover"] {
+  overflow: hidden;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.18),
+    0 4px 14px -2px rgb(0 0 0 / 0.28);
+}
+/* One blurred layer per book costs GPU memory for an effect nobody sees. */
+[data-slot="doc-card-cover"] * {
+  backdrop-filter: none;
+}
+[data-slot="doc-card-cover"] + div {
+  padding-inline: 2px;
+}
+[data-slot="doc-card-body"]:active [data-slot="doc-card-cover"] {
+  filter: brightness(0.88);
+}
+[data-slot="add-doc-card"] {
+  height: auto;
+  align-self: start;
+}
+[data-slot="add-doc-card"] > * {
+  height: auto;
+  border-radius: 6px;
+}
