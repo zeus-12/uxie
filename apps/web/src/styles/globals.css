@@ -6,6 +6,7 @@
 @import "@uxie/shared/styles/reflow.css";
 @import "@uxie/shared/styles/reader-page.css";
 @import "@uxie/shared/styles/selection-popover.css";
+@import "@uxie/shared/styles/bookmark-markers.css";
 
 @tailwind base;
 @tailwind components;

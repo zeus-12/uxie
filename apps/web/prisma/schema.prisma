@@ -40,6 +40,7 @@ model User {
   feedbacks                 Feedback[]
   flashcardAttempts         FlashcardAttempt[]
   articleProgress           ArticleProgress[]
+  bookmarks                 Bookmark[]
 
   plan Plan @default(FREE)
 }
@@ -82,6 +83,7 @@ model Document {
   kind            DocumentKind      @default(PDF)
   article         ArticleDocument?
   articleProgress ArticleProgress[]
+  bookmarks       Bookmark[]
 }
 
 enum ArticleIngestionStatus {
@@ -193,6 +195,23 @@ model Highlight {
   pageNumber    Int?
   selectedText  String?            @db.Text
   articleAnchor ArticleTextAnchor?
+}
+
+model Bookmark {
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentId String
+  pageNumber Int
+  label      String?
+  location   Json?
+  // pageNumber for a whole-page bookmark, null for passages and pins: Prisma can't express a partial unique index.
+  wholePage  Int?
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, documentId, wholePage])
+  @@index([userId, documentId, createdAt])
 }
 
 model ArticleTextAnchor {

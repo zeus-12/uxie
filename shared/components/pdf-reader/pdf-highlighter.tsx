@@ -1,4 +1,8 @@
-import { HighlightedTextPopover, TextSelectionPopover } from "./highlight-popover";
+import {
+  HighlightedTextPopover,
+  TextSelectionPopover,
+  type SelectionAction,
+} from "./highlight-popover";
 import { PdfPageTone } from "./page-tone";
 import { AnchoredPopover } from "./anchored-popover";
 import { READING_MODE } from "./constants";
@@ -32,6 +36,17 @@ import {
   PdfHighlighter as PdfHighlighterComponent,
 } from "react-pdf-highlighter";
 import { toast } from "sonner";
+import { BookmarkPlus } from "lucide-react";
+import { cn } from "../../lib/utils";
+import type { Bookmark, BookmarkLocation, RectInput } from "../../schema";
+import { useBookmarkLinkStore } from "../../lib/store";
+import {
+  BookmarkMarker,
+  BOOKMARK_MARKER_PREFIX,
+  bookmarkMarkerHighlight,
+  passageBookmarkAt,
+  pinFocusHighlight,
+} from "./bookmark-markers";
 
 type Rect = {
   x1?: number;
@@ -55,6 +70,71 @@ export type ReaderHighlight = {
 };
 
 export type HighlighterInstance = InstanceType<typeof PdfHighlighterComponent>;
+
+export interface PdfSourceFocus {
+  requestId: string;
+  bookmarkId: string;
+  pageNumber: number;
+  location: BookmarkLocation | null;
+}
+
+function pagePointFromEvent(
+  event: MouseEvent,
+  viewer: HighlighterInstance["viewer"],
+): { pageNumber: number; x: number; y: number } | null {
+  if (!(event.target instanceof Element)) return null;
+  const pageElement = event.target.closest<HTMLElement>(
+    ".page[data-page-number]",
+  );
+  const pageNumber = Number(pageElement?.dataset.pageNumber);
+  if (!pageElement || !Number.isInteger(pageNumber)) return null;
+  const viewport = viewer.getPageView(pageNumber - 1)?.viewport;
+  if (!viewport) return null;
+
+  const box = pageElement.getBoundingClientRect();
+  const x = (event.clientX - box.left - pageElement.clientLeft) / viewport.width;
+  const y = (event.clientY - box.top - pageElement.clientTop) / viewport.height;
+  if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) return null;
+  return { pageNumber, x, y };
+}
+
+const passageBookmarkActions = (
+  bookmarkPassage: (() => void) | undefined,
+): SelectionAction[] | undefined =>
+  bookmarkPassage
+    ? [{ icon: BookmarkPlus, label: "Bookmark passage", onSelect: bookmarkPassage }]
+    : undefined;
+
+function pageFractionOfFocus(focus: PdfSourceFocus): { x: number; y: number } {
+  const location = focus.location;
+  if (location?.kind === "point") return { x: location.x, y: location.y };
+  const rect =
+    location?.kind === "selection"
+      ? location.position.rects[0] ?? location.position.boundingRect
+      : null;
+  if (!rect?.width || !rect.height) return { x: 0, y: 0 };
+  return { x: rect.x1 / rect.width, y: rect.y1 / rect.height };
+}
+
+function sourceHighlightFromFocus(focus: PdfSourceFocus): IHighlight | null {
+  if (focus.location?.kind !== "selection") return null;
+
+  const withPage = (rect: RectInput) => ({
+    ...rect,
+    pageNumber: rect.pageNumber ?? focus.pageNumber,
+  });
+
+  return {
+    id: `source-${focus.requestId}`,
+    position: {
+      boundingRect: withPage(focus.location.position.boundingRect),
+      rects: focus.location.position.rects.map(withPage),
+      pageNumber: focus.pageNumber,
+    },
+    content: { text: focus.location.exact },
+    comment: { text: "", emoji: "" },
+  };
+}
 
 type ScaledRect = IHighlight["position"]["boundingRect"];
 type ScaledPosition = IHighlight["position"];
@@ -189,6 +269,13 @@ const PdfHighlighter = ({
   updateAreaHighlight,
   readSelectedText,
   showAiFeatures,
+  addBookmark,
+  focusedSource,
+  onSourceFocusEnd,
+  bookmarks = [],
+  pinDropActive = false,
+  onPinDrop,
+  onPinDropCancel,
   onZoomChange,
   onReflowChange,
 }: {
@@ -209,6 +296,16 @@ const PdfHighlighter = ({
     pageNumber?: number,
   ) => void;
   readSelectedText: ReadSelectedText;
+  addBookmark?: (args: {
+    content: { text?: string; image?: string };
+    position: IHighlight["position"];
+  }) => void;
+  focusedSource?: PdfSourceFocus | null;
+  onSourceFocusEnd?: () => void;
+  bookmarks?: Bookmark[];
+  pinDropActive?: boolean;
+  onPinDrop?: (point: { pageNumber: number; x: number; y: number }) => void;
+  onPinDropCancel?: () => void;
   showAiFeatures: boolean;
   onZoomChange?: (scale: number, persist: boolean) => void;
   onReflowChange?: (reflowed: boolean) => void;
@@ -228,6 +325,25 @@ const PdfHighlighter = ({
     };
   }, [pdfDocument, setTextSource]);
 
+  const sourceHighlight = useMemo(
+    () => (focusedSource ? sourceHighlightFromFocus(focusedSource) : null),
+    [focusedSource],
+  );
+  const { revealedId, hoveredId, reveal, hover } = useBookmarkLinkStore();
+  const litBookmarkId = hoveredId ?? revealedId;
+  const bookmarksById = useMemo(
+    () => new Map(bookmarks.map((bookmark) => [bookmark.id, bookmark])),
+    [bookmarks],
+  );
+  const markerHighlights = useMemo(
+    () =>
+      bookmarks.flatMap((bookmark) => bookmarkMarkerHighlight(bookmark) ?? []),
+    [bookmarks],
+  );
+  const focusedPinHighlight = useMemo(
+    () => (focusedSource ? pinFocusHighlight(focusedSource) : null),
+    [focusedSource],
+  );
   const reflowActiveRef = useRef(false);
 
   const highlightColors = usePublishHighlightColors(highlights);
@@ -244,6 +360,7 @@ const PdfHighlighter = ({
   );
 
   const highlighterInstanceRef = useRef<HighlighterInstance | null>(null);
+  const [viewerReady, setViewerReady] = useState(false);
   const [highlighterInstance, setHighlighterInstance] =
     useState<HighlighterInstance | null>(null);
   const setHighlighterRef = useCallback(
@@ -298,6 +415,126 @@ const PdfHighlighter = ({
 
     return () => setJumpToHighlight(null);
   }, [highlights, setJumpToHighlight]);
+
+  useEffect(() => {
+    if (!focusedSource || !viewerReady) return;
+
+    if (reflowActiveRef.current) {
+      const { x, y } = pageFractionOfFocus(focusedSource);
+      showReflowPointRef.current?.(focusedSource.pageNumber, x, y);
+      onSourceFocusEnd?.();
+      return;
+    }
+
+    const scrollToHighlight = scrollToHighlightRef.current;
+    if (sourceHighlight && scrollToHighlight) {
+      scrollToHighlight(sourceHighlight);
+      return;
+    }
+    const container = highlighterInstanceRef.current?.viewer.container;
+    if (focusedPinHighlight && scrollToHighlight && container) {
+      scrollToHighlight(focusedPinHighlight);
+      container.scrollTop -= container.clientHeight / 2;
+      return;
+    }
+
+    highlighterInstanceRef.current?.viewer.scrollPageIntoView({
+      pageNumber: focusedSource.pageNumber,
+    });
+  }, [
+    focusedSource,
+    sourceHighlight,
+    focusedPinHighlight,
+    viewerReady,
+    onSourceFocusEnd,
+  ]);
+
+  const viewerContainer = highlighterInstance?.containerNode ?? null;
+  useEffect(() => {
+    if (!sourceHighlight || !viewerContainer || !onSourceFocusEnd) return;
+    viewerContainer.addEventListener("pointerdown", onSourceFocusEnd, {
+      once: true,
+    });
+    return () =>
+      viewerContainer.removeEventListener("pointerdown", onSourceFocusEnd);
+  }, [sourceHighlight, viewerContainer, onSourceFocusEnd]);
+
+  useEffect(() => {
+    if (!focusedPinHighlight || !viewerContainer || !onSourceFocusEnd) return;
+    const endFocus = (event: AnimationEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.classList.contains("uxie-pin-focus")
+      ) {
+        onSourceFocusEnd();
+      }
+    };
+    viewerContainer.addEventListener("animationend", endFocus);
+    return () => viewerContainer.removeEventListener("animationend", endFocus);
+  }, [focusedPinHighlight, viewerContainer, onSourceFocusEnd]);
+
+  useEffect(() => {
+    if (!viewerContainer) return;
+    let hovered: string | null = null;
+    const setHovered = (id: string | null) => {
+      if (id === hovered) return;
+      hovered = id;
+      viewerContainer.classList.toggle("uxie-passage-hover", id !== null);
+      hover(id);
+    };
+    const onMove = (event: PointerEvent) =>
+      setHovered(passageBookmarkAt(event));
+    const onLeave = () => setHovered(null);
+    const onClick = (event: MouseEvent) => {
+      if (!window.getSelection()?.isCollapsed) return;
+      const id = passageBookmarkAt(event);
+      if (id) reveal(id);
+    };
+    viewerContainer.addEventListener("pointermove", onMove);
+    viewerContainer.addEventListener("pointerleave", onLeave);
+    viewerContainer.addEventListener("click", onClick);
+    return () => {
+      viewerContainer.removeEventListener("pointermove", onMove);
+      viewerContainer.removeEventListener("pointerleave", onLeave);
+      viewerContainer.removeEventListener("click", onClick);
+      setHovered(null);
+    };
+  }, [viewerContainer, hover, reveal]);
+
+  useEffect(() => {
+    if (!pinDropActive || !viewerContainer) return;
+    const viewer = highlighterInstanceRef.current?.viewer;
+    if (!viewer) return;
+
+    const swallow = (event: Event) => {
+      if (!(event.target instanceof Element)) return;
+      if (!event.target.closest(".page[data-page-number]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const drop = (event: MouseEvent) => {
+      const point = pagePointFromEvent(event, viewer);
+      if (!point) return;
+      swallow(event);
+      onPinDrop?.(point);
+    };
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onPinDropCancel?.();
+    };
+
+    viewerContainer.classList.add("uxie-pin-drop");
+    viewerContainer.addEventListener("pointerdown", swallow, true);
+    viewerContainer.addEventListener("mousedown", swallow, true);
+    viewerContainer.addEventListener("click", drop, true);
+    document.addEventListener("keydown", cancel);
+    return () => {
+      viewerContainer.classList.remove("uxie-pin-drop");
+      viewerContainer.removeEventListener("pointerdown", swallow, true);
+      viewerContainer.removeEventListener("mousedown", swallow, true);
+      viewerContainer.removeEventListener("click", drop, true);
+      document.removeEventListener("keydown", cancel);
+    };
+  }, [pinDropActive, viewerContainer, onPinDrop, onPinDropCancel]);
 
   useEffect(() => {
     const navigator = createCitationNavigator({
@@ -449,6 +686,17 @@ const PdfHighlighter = ({
           selectionPageNumber: info?.pageNumber,
         })
       }
+      extraActions={passageBookmarkActions(
+        addBookmark &&
+          (() => {
+            void resolvePosition()
+              .then((position) => {
+                if (!position) throw new Error("no position");
+                addBookmark({ content: { text }, position });
+              })
+              .catch(() => toast.error("Couldn't bookmark the passage"));
+          }),
+      )}
       onAskAi={askAi}
       onAskAiStart={keepVisible}
       close={close}
@@ -475,6 +723,9 @@ const PdfHighlighter = ({
     onReflowChange?.(reflowed);
     return () => onReflowChange?.(false);
   }, [onReflowChange, reflowed]);
+  useEffect(() => {
+    if (reflowed && pinDropActive) onPinDropCancel?.();
+  }, [reflowed, pinDropActive, onPinDropCancel]);
   const [pinchSurface, setPinchSurface] = useState<HTMLDivElement | null>(null);
   useEffect(() => bindPinch(pinchSurface), [bindPinch, pinchSurface]);
 
@@ -512,12 +763,22 @@ const PdfHighlighter = ({
     window.getSelection()?.removeAllRanges();
   }, [selectionTip.close]);
 
+  // react-pdf-highlighter only repaints its layers when this array changes, so focus and lit markers must change it too.
   const viewerHighlights = useMemo(
-    () =>
-      ghost
-        ? [...highlights, { id: GHOST_ID, position: ghost }]
-        : highlights,
-    [highlights, ghost],
+    () => [
+      ...highlights,
+      ...markerHighlights,
+      ...(sourceHighlight ? [sourceHighlight] : []),
+      ...(ghost ? [{ id: GHOST_ID, position: ghost }] : []),
+    ],
+    [
+      highlights,
+      markerHighlights,
+      sourceHighlight,
+      ghost,
+      focusedPinHighlight,
+      litBookmarkId,
+    ],
   );
 
   const selection = selectionTip.tip?.value;
@@ -569,6 +830,7 @@ const PdfHighlighter = ({
         onScrollChange={() => {}}
         scrollRef={(scrollTo) => {
           scrollToHighlightRef.current = scrollTo;
+          setViewerReady(true);
         }}
         onSelectionFinished={(position, content, hideTipAndSelection) => {
           if (content.image) {
@@ -588,8 +850,45 @@ const PdfHighlighter = ({
           _screenshot,
           isScrolledTo,
         ) => {
+          const markedBookmark = highlight.id.startsWith(BOOKMARK_MARKER_PREFIX)
+            ? bookmarksById.get(highlight.id.slice(BOOKMARK_MARKER_PREFIX.length))
+            : undefined;
+          if (markedBookmark) {
+            const focused = highlight.id === focusedPinHighlight?.id;
+            return (
+              <BookmarkMarker
+                key={
+                  focused
+                    ? `${highlight.id}-${focusedSource?.requestId}`
+                    : highlight.id
+                }
+                bookmark={markedBookmark}
+                position={highlight.position}
+                lit={markedBookmark.id === litBookmarkId}
+                focused={focused}
+                onSelect={() => reveal(markedBookmark.id)}
+                onHover={(hovering) =>
+                  hover(hovering ? markedBookmark.id : null)
+                }
+              />
+            );
+          }
+
           const stored = highlightById.get(highlight.id);
           const isTextHighlight = highlight.position.rects?.length !== 0;
+          const isFocusedSource = highlight.id === sourceHighlight?.id;
+
+          if (isFocusedSource) {
+            return (
+              <div id={highlight.id} className="uxie-source-focus" key={index}>
+                <Highlight
+                  isScrolledTo={isScrolledTo}
+                  position={highlight.position}
+                  comment={highlight.comment}
+                />
+              </div>
+            );
+          }
 
           const component = isTextHighlight ? (
             <div

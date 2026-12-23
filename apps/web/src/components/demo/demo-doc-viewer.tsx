@@ -1,5 +1,6 @@
 import PdfReader from "@/components/pdf-reader/reader";
 import { addHighlightToNotes } from "@/lib/add-highlight-to-notes";
+import { demoBookmarkApi } from "@/lib/demo/bookmark-api";
 import { useDemoDocStore } from "@/lib/demo/store";
 import { useBlocknoteEditorStore } from "@/lib/store";
 import { cn, stripTextFromEnd } from "@/lib/utils";
@@ -88,6 +89,7 @@ const DemoDocViewer = ({
           onUpdateReaderState={(_id, state) => setReaderState(state)}
           onUpdateAreaHighlight={updateAreaHighlight}
           onPdfDocumentChange={onPdfDocumentChange}
+          bookmarkApi={demoBookmarkApi}
         />
       </div>
     </div>

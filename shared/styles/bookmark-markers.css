@@ -1,0 +1,135 @@
+.uxie-pin {
+  position: absolute;
+  z-index: 3;
+  width: 22px;
+  height: 22px;
+  margin: -21px 0 0 -11px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: hsl(var(--palette-blue));
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.3));
+  pointer-events: auto;
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  transition: transform 120ms ease-out;
+}
+
+.uxie-pin svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.uxie-pin.is-lit {
+  transform: scale(1.2);
+}
+
+.uxie-pin:active {
+  transform: scale(0.9);
+}
+
+.uxie-page-ribbon {
+  position: absolute;
+  z-index: 3;
+  width: 18px;
+  height: 28px;
+  margin-left: -40px;
+  padding: 0;
+  border: 0;
+  background: hsl(var(--palette-blue));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+  transform-origin: top;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 160ms ease-out;
+}
+
+.uxie-page-ribbon.is-lit {
+  transform: scaleY(1.3);
+}
+
+.uxie-passage-mark__line {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 2px;
+  background-color: hsl(var(--palette-blue) / 0.08);
+  transition: background-color 120ms ease-out;
+}
+
+.uxie-passage-mark.is-lit .uxie-passage-mark__line {
+  background-color: hsl(var(--palette-blue) / 0.18);
+}
+
+.uxie-passage-hover .textLayer span {
+  cursor: pointer;
+}
+
+.uxie-passage-mark__flag {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  width: 16px;
+  height: 16px;
+  margin: -9px 0 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: hsl(var(--palette-blue));
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.uxie-passage-mark__flag svg {
+  width: 13px;
+  height: 13px;
+  margin: auto;
+}
+
+.uxie-passage-mark.is-lit .uxie-passage-mark__flag svg {
+  fill: currentColor;
+}
+
+.uxie-pin-focus {
+  animation: uxie-pin-pulse 700ms ease-out 3;
+}
+
+@keyframes uxie-pin-pulse {
+  50% {
+    filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.3))
+      drop-shadow(0 0 6px hsl(var(--palette-blue)));
+  }
+}
+
+@keyframes uxie-pin-outline {
+  from {
+    outline: 2px solid hsl(var(--palette-blue) / 0.6);
+    outline-offset: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uxie-pin,
+  .uxie-page-ribbon {
+    transition: none;
+  }
+
+  .uxie-pin-focus {
+    animation: uxie-pin-outline 2100ms step-end;
+  }
+}
+
+.uxie-pin-drop .page,
+.uxie-pin-drop .page * {
+  cursor: crosshair !important;
+}
+
+.uxie-source-focus {
+  pointer-events: none;
+}
+
+.uxie-source-focus .Highlight__part {
+  background: hsl(var(--palette-blue) / 0.25) !important;
+  outline: 1px solid hsl(var(--palette-blue) / 0.35);
+}

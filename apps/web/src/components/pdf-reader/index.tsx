@@ -2,6 +2,7 @@ import PdfReader from "@/components/pdf-reader/reader";
 import { ReaderHeader } from "@/components/workspace/reader-header";
 import { addHighlightToNotes } from "@/lib/add-highlight-to-notes";
 import { api } from "@/lib/api";
+import { useServerBookmarkApi } from "@/lib/bookmark-api";
 import { useRecolorHighlight } from "@/hooks/use-recolor-highlight";
 import { useBlocknoteEditorStore } from "@/lib/store";
 import { type AddHighlightType, HighlightContentType } from "@/types/highlight";
@@ -107,6 +108,7 @@ const DocViewer = ({
   });
 
   const recolorHighlight = useRecolorHighlight(docId);
+  const bookmarkApi = useServerBookmarkApi();
 
   async function addHighlight({ content, position, color }: AddHighlightType) {
     const highlightId = createId();
@@ -176,6 +178,7 @@ const DocViewer = ({
           doc={doc}
           addHighlight={canEdit ? addHighlight : undefined}
           onPdfDocumentChange={onPdfDocumentChange}
+          bookmarkApi={bookmarkApi}
         />
       </div>
     </div>

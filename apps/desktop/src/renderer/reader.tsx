@@ -49,6 +49,8 @@ import type {
   HighlightWithRects,
   RectInput,
 } from "@uxie/shared/schema";
+import { useBookmarks, type BookmarkApi } from "@uxie/shared/hooks/use-bookmarks";
+import { BookmarkAnnouncer } from "@uxie/shared/components/pdf-reader/bookmark-announcer";
 import { blobToDataUrl } from "@uxie/shared/lib/normalize-chat-image";
 import { isDocumentImageUrl } from "../chat-messages";
 import { Chat } from "./chat";
@@ -93,6 +95,13 @@ const toRectInput = (s: { pageNumber?: number } & RectInput): RectInput => ({
   height: s.height,
   pageNumber: s.pageNumber ?? null,
 });
+
+const desktopBookmarkApi: BookmarkApi = {
+  list: (documentId) => window.uxieAPI.listBookmarks(documentId),
+  create: (input) => window.uxieAPI.createBookmark(input),
+  rename: (id, label) => window.uxieAPI.renameBookmark(id, label),
+  remove: (id) => window.uxieAPI.deleteBookmark(id),
+};
 
 type NotesEditor = {
   insertBlocks: (blocks: unknown[], ref: unknown) => void;
@@ -373,6 +382,19 @@ function ReaderContent({
     }
   }
 
+  const {
+    controls: bookmarkControls,
+    highlighterProps: bookmarkHighlighterProps,
+    announcement: bookmarkAnnouncement,
+    cancelPinDrop,
+  } = useBookmarks({
+    documentId: docId,
+    api: desktopBookmarkApi,
+    pageNumberInView,
+    reflowed,
+    onError: setError,
+  });
+
   async function deleteHighlight(hlId: string) {
     const removed = highlights.find((h) => h.id === hlId);
     setHighlights((hs) => hs.filter((h) => h.id !== hlId));
@@ -459,8 +481,12 @@ function ReaderContent({
             </div>
           </div>
           <div className="relative flex-1 overflow-hidden">
+            <BookmarkAnnouncer announcement={bookmarkAnnouncement} />
             {error && (
-              <p className="absolute left-2 top-2 z-50 rounded bg-danger-subtle px-2 py-1 text-xs text-danger">
+              <p
+                className="absolute left-2 top-2 z-50 rounded bg-danger-subtle px-2 py-1 text-xs text-danger"
+                role="alert"
+              >
                 {error}
               </p>
             )}
@@ -490,6 +516,7 @@ function ReaderContent({
                     )
                   }
                   readSelectedText={readSelectedText}
+                  {...bookmarkHighlighterProps}
                   onZoomChange={handleZoomChange}
                   onReflowChange={setReflowed}
                 />
@@ -516,6 +543,8 @@ function ReaderContent({
               pageColourChangeHandler={pageColourChangeHandler}
               followAlongEnabled={followAlongEnabled}
               toggleFollowAlong={toggleFollowAlong}
+              bookmarks={bookmarkControls}
+              onCancelPinDrop={cancelPinDrop}
             />
           </div>
         </div>

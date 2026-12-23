@@ -271,6 +271,22 @@ export const useSidebarTabStore = create<SidebarTabStore>()(
   ),
 );
 
+interface BookmarkLinkStore {
+  revealedId: string | null;
+  hoveredId: string | null;
+  reveal: (id: string) => void;
+  clearReveal: () => void;
+  hover: (id: string | null) => void;
+}
+
+export const useBookmarkLinkStore = create<BookmarkLinkStore>((set) => ({
+  revealedId: null,
+  hoveredId: null,
+  reveal: (revealedId) => set({ revealedId }),
+  clearReveal: () => set({ revealedId: null, hoveredId: null }),
+  hover: (hoveredId) => set({ hoveredId }),
+}));
+
 interface PopoverPreferenceStore {
   popoverSide: PopoverSide;
   setPopoverSide: (side: PopoverSide) => void;

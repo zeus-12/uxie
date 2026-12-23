@@ -6,7 +6,12 @@ import {
 } from "@uxie/shared/lib/highlight-colors";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { DEMO_DOC_SEED, type DemoDoc, type DemoHighlight } from "./seed";
+import {
+  DEMO_DOC_SEED,
+  type DemoBookmark,
+  type DemoDoc,
+  type DemoHighlight,
+} from "./seed";
 
 export type { DemoDoc } from "./seed";
 
@@ -19,6 +24,9 @@ interface DemoDocStore extends DemoDoc {
     boundingRect: HighlightPositionType["boundingRect"],
     pageNumber?: number,
   ) => void;
+  saveBookmark: (bookmark: DemoBookmark) => void;
+  renameBookmark: (id: string, label: string | null) => void;
+  deleteBookmark: (id: string) => void;
   setNote: (note: string) => void;
   setTitle: (title: string) => void;
   setIsVectorised: (isVectorised: boolean) => void;
@@ -68,6 +76,21 @@ export const useDemoDocStore = create<DemoDocStore>()(
           ),
         })),
 
+      saveBookmark: (bookmark) =>
+        set((state) => ({ bookmarks: [bookmark, ...state.bookmarks] })),
+
+      renameBookmark: (id, label) =>
+        set((state) => ({
+          bookmarks: state.bookmarks.map((b) =>
+            b.id === id ? { ...b, label } : b,
+          ),
+        })),
+
+      deleteBookmark: (id) =>
+        set((state) => ({
+          bookmarks: state.bookmarks.filter((b) => b.id !== id),
+        })),
+
       setNote: (note) => set({ note }),
       setTitle: (title) => set({ title }),
       setIsVectorised: (isVectorised) => set({ isVectorised }),
@@ -93,6 +116,9 @@ export const useDemoDocStore = create<DemoDocStore>()(
         deleteHighlight,
         recolorHighlight,
         updateAreaHighlight,
+        saveBookmark,
+        renameBookmark,
+        deleteBookmark,
         setNote,
         setTitle,
         setIsVectorised,

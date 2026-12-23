@@ -11,18 +11,27 @@ import { join } from "path";
 import type { IpcInvokeContract, ZoomDirection } from "../ipc-contract";
 import {
   addHighlight,
+  createBookmark,
   createDocument,
+  deleteBookmark,
   deleteHighlight,
   getDb,
   getDocument,
   initDatabase,
+  listBookmarks,
   listDocuments,
+  renameBookmark,
   updateAreaHighlight,
   updateHighlightColor,
   updateDocumentNotes,
   updateDocumentTitle,
   updateReaderState,
 } from "./db";
+import {
+  parseBookmarkId,
+  parseBookmarkLabel,
+  parseCreateBookmarkInput,
+} from "@uxie/shared/lib/bookmark-input";
 import {
   deleteDocumentWithFile,
   importPdf,
@@ -106,6 +115,14 @@ const invokeHandlers: {
     updateAreaHighlight(getDb(), id, boundingRect),
   "highlights:updateColor": (id, color) =>
     updateHighlightColor(getDb(), id, color),
+
+  "bookmarks:list": (documentId) =>
+    listBookmarks(getDb(), parseBookmarkId(documentId)),
+  "bookmarks:create": (input) =>
+    createBookmark(getDb(), parseCreateBookmarkInput(input)),
+  "bookmarks:rename": (id, label) =>
+    renameBookmark(getDb(), parseBookmarkId(id), parseBookmarkLabel(label)),
+  "bookmarks:delete": (id) => deleteBookmark(getDb(), parseBookmarkId(id)),
 
   "settings:takeOpenRequest": () => {
     const requested = settingsRequested;

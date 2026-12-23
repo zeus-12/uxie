@@ -6,6 +6,7 @@
 @import "./styles/reflow.css";
 @import "./styles/reader-page.css";
 @import "./styles/selection-popover.css";
+@import "./styles/bookmark-markers.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

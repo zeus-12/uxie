@@ -11,6 +11,11 @@ import PdfHighlighter from "@uxie/shared/components/pdf-reader/pdf-highlighter";
 import { PdfLoader } from "@uxie/shared/components/pdf-reader/pdf-loader";
 import { SpinnerPage } from "@uxie/shared/components/ui/spinner";
 import usePdfReader from "@uxie/shared/hooks/use-pdf-reader";
+import {
+  useBookmarks,
+  type BookmarkApi,
+} from "@uxie/shared/hooks/use-bookmarks";
+import { BookmarkAnnouncer } from "@uxie/shared/components/pdf-reader/bookmark-announcer";
 import { type PDFDocumentProxy } from "pdfjs-dist";
 import { type PDFViewer } from "pdfjs-dist/types/web/pdf_viewer";
 import {
@@ -22,6 +27,9 @@ import {
 } from "react";
 import { toast } from "sonner";
 
+const showBookmarkError = (message: string) =>
+  toast.error(message, { duration: 3000 });
+
 const PdfReader = ({
   addHighlight,
   deleteHighlight,
@@ -30,6 +38,7 @@ const PdfReader = ({
   onPdfDocumentChange,
   onUpdateReaderState,
   onUpdateAreaHighlight,
+  bookmarkApi,
 }: {
   addHighlight?: (highlight: AddHighlightType) => Promise<void>;
   deleteHighlight?: (id: string) => void;
@@ -45,6 +54,7 @@ const PdfReader = ({
     boundingRect: HighlightPositionType["boundingRect"],
     pageNumber?: number,
   ) => void;
+  bookmarkApi: BookmarkApi;
 }) => {
   const { url: docUrl, pageCount, id: docId, lastReadPage, zoomLevel } = doc;
 
@@ -140,8 +150,22 @@ const PdfReader = ({
     },
   });
 
+  const {
+    controls: bookmarkControls,
+    highlighterProps: bookmarkHighlighterProps,
+    announcement: bookmarkAnnouncement,
+    cancelPinDrop,
+  } = useBookmarks({
+    documentId: docId,
+    api: bookmarkApi,
+    pageNumberInView,
+    reflowed,
+    onError: showBookmarkError,
+  });
+
   return (
     <>
+      <BookmarkAnnouncer announcement={bookmarkAnnouncement} />
       <PdfLoader url={docUrl} beforeLoad={<SpinnerPage />}>
         {(pdfDocument) => (
           <LoadedPdfHighlighter
@@ -183,6 +207,7 @@ const PdfReader = ({
                 });
               }}
               readSelectedText={readSelectedText}
+              {...bookmarkHighlighterProps}
               pdfScaleValue={pdfScaleValue}
               onZoomChange={handleZoomChange}
               onReflowChange={setReflowed}
@@ -210,6 +235,8 @@ const PdfReader = ({
         pageColourChangeHandler={pageColourChangeHandler}
         followAlongEnabled={followAlongEnabled}
         toggleFollowAlong={toggleFollowAlong}
+        bookmarks={bookmarkControls}
+        onCancelPinDrop={cancelPinDrop}
       />
     </>
   );
