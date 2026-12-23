@@ -23,8 +23,8 @@ async function rehydrateArticle(backgroundColour: unknown) {
 }
 
 describe("page colour migration", () => {
-  it("maps the old white default to the theme page", async () => {
-    expect(await rehydratePdf("#FFF")).toBe("theme");
+  it("keeps old white PDFs on the original page and moves articles to the theme page", async () => {
+    expect(await rehydratePdf("#FFF")).toBe("#FFF");
     expect(await rehydrateArticle("#FFF")).toBe("theme");
   });
 
@@ -34,8 +34,8 @@ describe("page colour migration", () => {
   });
 
   it("drops values that are not a page colour", async () => {
-    expect(await rehydratePdf("#fff")).toBe("theme");
-    expect(await rehydratePdf(undefined)).toBe("theme");
+    expect(await rehydratePdf("#fff")).toBe("#FFF");
+    expect(await rehydratePdf(undefined)).toBe("#FFF");
     expect(await rehydrateArticle("rebeccapurple")).toBe("theme");
   });
 });
