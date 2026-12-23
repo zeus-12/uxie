@@ -5,6 +5,8 @@
 @import "./styles/pdf-search.css";
 @import "./styles/reflow.css";
 @import "./styles/reader-page.css";
+@import "./styles/selection-popover.css";
+@import "./styles/bookmark-markers.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -127,58 +129,6 @@
   mix-blend-mode: multiply;
 }
 
-.uxie-pin {
-  position: absolute;
-  z-index: 3;
-  width: 14px;
-  height: 14px;
-  margin: -7px 0 0 -7px;
-  border-radius: 9999px;
-  border: 2px solid hsl(var(--background));
-  background: hsl(var(--palette-blue));
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
-  pointer-events: auto;
-}
-
-.uxie-pin-focus {
-  animation: uxie-pin-pulse 700ms ease-out 3;
-}
-
-@keyframes uxie-pin-pulse {
-  from {
-    box-shadow:
-      0 1px 3px rgb(0 0 0 / 0.35),
-      0 0 0 0 hsl(var(--palette-blue) / 0.55);
-  }
-  to {
-    box-shadow:
-      0 1px 3px rgb(0 0 0 / 0.35),
-      0 0 0 14px hsl(var(--palette-blue) / 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .uxie-pin-focus {
-    animation: none;
-    outline: 2px solid hsl(var(--palette-blue) / 0.6);
-    outline-offset: 3px;
-  }
-}
-
-.uxie-pin-drop .page,
-.uxie-pin-drop .page * {
-  cursor: crosshair !important;
-}
-
-.uxie-source-focus {
-  pointer-events: none;
-}
-
-.uxie-source-focus .Highlight__part {
-  background: hsl(var(--palette-blue) / 0.25) !important;
-  outline: 1px solid hsl(var(--palette-blue) / 0.35);
-}
-
 @layer utilities {
   .hd-screen {
     height: 100vh;
@@ -243,11 +193,11 @@
 }
 
 .bionic-reading-active .Highlight__part {
-  background: rgba(255, 226, 143, 0.4) !important;
+  background: var(--hl-fill, rgba(255, 226, 143, 0.4)) !important;
 }
 
 .bionic-reading-active .AreaHighlight__part {
-  background-color: rgba(252, 232, 151, 0.4) !important;
+  background-color: var(--hl-fill, rgba(252, 232, 151, 0.4)) !important;
 }
 
 html,

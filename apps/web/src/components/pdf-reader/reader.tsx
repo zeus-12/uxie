@@ -6,10 +6,16 @@ import {
 } from "@/types/highlight";
 import { type ReaderDoc } from "@/types/reader";
 import { HighlightTypeEnum } from "@prisma/client";
+import type { HighlightColor } from "@uxie/shared/lib/highlight-colors";
 import PdfHighlighter from "@uxie/shared/components/pdf-reader/pdf-highlighter";
 import { PdfLoader } from "@uxie/shared/components/pdf-reader/pdf-loader";
 import { SpinnerPage } from "@uxie/shared/components/ui/spinner";
 import usePdfReader from "@uxie/shared/hooks/use-pdf-reader";
+import {
+  useBookmarks,
+  type BookmarkApi,
+} from "@uxie/shared/hooks/use-bookmarks";
+import { BookmarkAnnouncer } from "@uxie/shared/components/pdf-reader/bookmark-announcer";
 import { type PDFDocumentProxy } from "pdfjs-dist";
 import { type PDFViewer } from "pdfjs-dist/types/web/pdf_viewer";
 import {
@@ -21,20 +27,24 @@ import {
 } from "react";
 import { toast } from "sonner";
 
+const showBookmarkError = (message: string) =>
+  toast.error(message, { duration: 3000 });
+
 const PdfReader = ({
   addHighlight,
   deleteHighlight,
+  recolorHighlight,
   doc,
   onPdfDocumentChange,
   onUpdateReaderState,
   onUpdateAreaHighlight,
+  bookmarkApi,
 }: {
-  addHighlight: ({ content, position }: AddHighlightType) => Promise<void>;
-  deleteHighlight: (id: string) => void;
+  addHighlight?: (highlight: AddHighlightType) => Promise<void>;
+  deleteHighlight?: (id: string) => void;
+  recolorHighlight?: (id: string, color: HighlightColor) => void;
   doc: ReaderDoc;
   onPdfDocumentChange?: (pdfDocument: PDFDocumentProxy | null) => void;
-  // When provided (e.g. the local demo), these bypass the backend for the two
-  // persistence touchpoints; otherwise the components fall back to tRPC.
   onUpdateReaderState?: (
     docId: string,
     state: { lastReadPage?: number; zoomLevel?: number },
@@ -44,6 +54,7 @@ const PdfReader = ({
     boundingRect: HighlightPositionType["boundingRect"],
     pageNumber?: number,
   ) => void;
+  bookmarkApi: BookmarkApi;
 }) => {
   const { url: docUrl, pageCount, id: docId, lastReadPage, zoomLevel } = doc;
 
@@ -56,8 +67,6 @@ const PdfReader = ({
     [],
   );
 
-  // Persistence lives here, not in the shared components: they only report what
-  // happened. The demo injects its own local writers instead.
   const utils = api.useContext();
   const { mutateAsync: saveReaderState } =
     api.document.updateReaderState.useMutation();
@@ -141,8 +150,22 @@ const PdfReader = ({
     },
   });
 
+  const {
+    controls: bookmarkControls,
+    highlighterProps: bookmarkHighlighterProps,
+    announcement: bookmarkAnnouncement,
+    cancelPinDrop,
+  } = useBookmarks({
+    documentId: docId,
+    api: bookmarkApi,
+    pageNumberInView,
+    reflowed,
+    onError: showBookmarkError,
+  });
+
   return (
     <>
+      <BookmarkAnnouncer announcement={bookmarkAnnouncement} />
       <PdfLoader url={docUrl} beforeLoad={<SpinnerPage />}>
         {(pdfDocument) => (
           <LoadedPdfHighlighter
@@ -154,13 +177,17 @@ const PdfReader = ({
               pdfDocument={pdfDocument}
               highlights={highlights}
               showAiFeatures={doc.isVectorised}
-              addHighlight={({ content, position }) =>
-                void addHighlight({
-                  content,
-                  position: position as AddHighlightType["position"],
-                })
+              addHighlight={
+                addHighlight &&
+                (({ content, position, color }) =>
+                  void addHighlight({
+                    content,
+                    position: position as AddHighlightType["position"],
+                    color,
+                  }))
               }
               deleteHighlight={deleteHighlight}
+              recolorHighlight={recolorHighlight}
               updateAreaHighlight={(id, boundingRect, pageNumber) => {
                 if (onUpdateAreaHighlight) {
                   onUpdateAreaHighlight(
@@ -180,6 +207,7 @@ const PdfReader = ({
                 });
               }}
               readSelectedText={readSelectedText}
+              {...bookmarkHighlighterProps}
               pdfScaleValue={pdfScaleValue}
               onZoomChange={handleZoomChange}
               onReflowChange={setReflowed}
@@ -207,6 +235,8 @@ const PdfReader = ({
         pageColourChangeHandler={pageColourChangeHandler}
         followAlongEnabled={followAlongEnabled}
         toggleFollowAlong={toggleFollowAlong}
+        bookmarks={bookmarkControls}
+        onCancelPinDrop={cancelPinDrop}
       />
     </>
   );

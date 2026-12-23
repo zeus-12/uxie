@@ -1,4 +1,4 @@
-// Mirrors apps/web/prisma/schema.prisma (except desktop-only Bookmark) so a future Prisma→Drizzle
+// Mirrors apps/web/prisma/schema.prisma (web Bookmark adds userId and wholePage) so a future Prisma→Drizzle
 // convergence has one source of truth. Mapping: enum→text, bool→int, DateTime→int timestamp, Json→text.
 import {
   index,
@@ -10,6 +10,11 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
+import {
+  DEFAULT_HIGHLIGHT_COLOR,
+  HIGHLIGHT_COLORS,
+  type HighlightColor,
+} from "../lib/highlight-colors";
 
 export const PLANS = ["FREE", "FREE_PLUS", "PRO"] as const;
 export const COLLABORATOR_ROLES = ["EDITOR", "VIEWER", "OWNER"] as const;
@@ -127,6 +132,10 @@ export const highlight = sqliteTable("Highlight", {
     .references(() => document.id, { onDelete: "cascade" }),
   createdAt: createdAt(),
   pageNumber: integer("pageNumber"),
+  color: text("color", { enum: HIGHLIGHT_COLORS })
+    .notNull()
+    .default(DEFAULT_HIGHLIGHT_COLOR),
+  selectedText: text("selectedText"),
   // IMAGE highlights are a screenshot of a region; this is where those bytes
   // live, so deleting the highlight can delete the file with it. Null for TEXT.
   imageUrl: text("imageUrl"),
@@ -281,6 +290,8 @@ export interface AddHighlightInput {
   pageNumber?: number | null;
   boundingRect: RectInput;
   rects: RectInput[];
+  color: HighlightColor;
+  selectedText?: string | null;
   /** IMAGE highlights only — the stored screenshot. */
   imageUrl?: string | null;
 }

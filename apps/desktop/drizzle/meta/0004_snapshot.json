@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "58df2844-7971-4647-be7d-31f328b2471d",
-  "prevId": "fe74f716-2a74-4d94-90a3-041db2760e85",
+  "id": "5ad9c875-027e-403b-9525-3cd35aa2fb5f",
+  "prevId": "7bc2da5c-44c8-4e3b-b0df-02279414d3c5",
   "tables": {
     "Account": {
       "name": "Account",
@@ -771,6 +771,21 @@
         "pageNumber": {
           "name": "pageNumber",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "color": {
+          "name": "color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'yellow'"
+        },
+        "selectedText": {
+          "name": "selectedText",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

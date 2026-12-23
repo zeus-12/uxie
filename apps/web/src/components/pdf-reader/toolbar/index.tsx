@@ -11,6 +11,11 @@ import {
   PageControlsIcon,
 } from "@uxie/shared/components/pdf-reader/toolbar/page-controls";
 import { PanelToggle } from "@uxie/shared/components/pdf-reader/toolbar/panel-toggle";
+import {
+  BookmarkControls,
+  PinDropHint,
+  type BookmarkControlsProps,
+} from "@uxie/shared/components/pdf-reader/toolbar/bookmark-controls";
 import { SettingsControls } from "@uxie/shared/components/pdf-reader/toolbar/settings-controls";
 import {
   TTSControlsContent,
@@ -50,6 +55,8 @@ const BottomToolbar = ({
   pageColourChangeHandler,
   followAlongEnabled,
   toggleFollowAlong,
+  bookmarks,
+  onCancelPinDrop,
 }: {
   pageNumberInView: number;
   currentReadingSpeed: number;
@@ -70,6 +77,8 @@ const BottomToolbar = ({
   pageColourChangeHandler: (colour: PageColour) => void;
   followAlongEnabled: boolean;
   toggleFollowAlong: () => void;
+  bookmarks?: BookmarkControlsProps;
+  onCancelPinDrop?: () => void;
 }) => {
   const [pageNumber, setPageNumber] = useState(1);
 
@@ -103,6 +112,15 @@ const BottomToolbar = ({
         ),
         clickOutsideToClose: true,
       },
+      ...(bookmarks
+        ? [
+            {
+              children: null,
+              icon: (panel) => <BookmarkControls {...bookmarks} {...panel} />,
+              clickOutsideToClose: true,
+            } satisfies Tab,
+          ]
+        : []),
       {
         children: (
           <ZoomControlsContent
@@ -192,12 +210,19 @@ const BottomToolbar = ({
     skipToPreviousSentence,
     toggleFollowAlong,
     pageColourChangeHandler,
+    bookmarks,
   ]);
 
   return (
-    <div className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-50 flex -translate-x-1/2 flex-col items-center">
+    <div
+      data-reader-overlay=""
+      className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-50 flex -translate-x-1/2 flex-col items-center"
+    >
       <SpeakAlong pageNumber={pageNumberInView} pageCount={totalPages} />
       <RsvpReader pageNumber={pageNumberInView} pageCount={totalPages} />
+      {bookmarks?.droppingPin && onCancelPinDrop && (
+        <PinDropHint onCancel={onCancelPinDrop} />
+      )}
       <ExpandableTabs tabs={tabs} />
     </div>
   );

@@ -1,12 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createId } from "@paralleldrive/cuid2";
 import { ChevronLeftIcon, SettingsIcon } from "lucide-react";
 import workerSrc from "pdfjs-dist/legacy/build/pdf.worker.min.js?url";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import {
-  type IHighlight,
-  type ScaledPosition,
-} from "react-pdf-highlighter";
+import { type ScaledPosition } from "react-pdf-highlighter";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -42,23 +39,18 @@ import { Spinner, SpinnerPage } from "@uxie/shared/components/ui/spinner";
 import BottomToolbar from "@uxie/shared/components/pdf-reader/toolbar";
 import PdfHighlighter, {
   type HighlighterInstance,
-  type PagePin,
-  type PdfSourceFocus,
+  type ReaderHighlight,
 } from "@uxie/shared/components/pdf-reader/pdf-highlighter";
+import type { HighlightColor } from "@uxie/shared/lib/highlight-colors";
 import usePdfReader from "@uxie/shared/hooks/use-pdf-reader";
 import type {
-  Bookmark,
   Cordinate,
   DocumentWithHighlights,
   HighlightWithRects,
-  PdfPassageAnchor,
   RectInput,
 } from "@uxie/shared/schema";
-import {
-  MAX_BOOKMARK_PASSAGE_LENGTH,
-  bookmarkTitle,
-} from "@uxie/shared/lib/bookmarks";
-import type { BookmarkControlsProps } from "@uxie/shared/components/pdf-reader/toolbar/bookmark-controls";
+import { useBookmarks, type BookmarkApi } from "@uxie/shared/hooks/use-bookmarks";
+import { BookmarkAnnouncer } from "@uxie/shared/components/pdf-reader/bookmark-announcer";
 import { blobToDataUrl } from "@uxie/shared/lib/normalize-chat-image";
 import { isDocumentImageUrl } from "../chat-messages";
 import { Chat } from "./chat";
@@ -79,18 +71,18 @@ const scaled = (c: Cordinate | RectInput) => ({
   pageNumber: c.pageNumber ?? undefined,
 });
 
-function toViewerHighlight(h: HighlightWithRects): IHighlight | null {
+function toViewerHighlight(h: HighlightWithRects): ReaderHighlight | null {
   if (!h.boundingRectangle) return null;
   const pageNumber = h.pageNumber ?? h.boundingRectangle.pageNumber ?? 1;
   return {
     id: h.id,
+    color: h.color,
+    text: h.selectedText,
     position: {
       boundingRect: { ...scaled(h.boundingRectangle), pageNumber },
       rects: h.rectangles.map((r) => ({ ...scaled(r), pageNumber })),
       pageNumber,
     },
-    content: {},
-    comment: { text: "", emoji: "" },
   };
 }
 
@@ -104,50 +96,12 @@ const toRectInput = (s: { pageNumber?: number } & RectInput): RectInput => ({
   pageNumber: s.pageNumber ?? null,
 });
 
-const finiteRect = (rect: RectInput): boolean =>
-  [rect.x1, rect.y1, rect.x2, rect.y2, rect.width, rect.height].every(
-    Number.isFinite,
-  ) &&
-  rect.width > 0 &&
-  rect.height > 0;
-
-function passageAnchorFromSelection({
-  text,
-  position,
-  pageNumber,
-}: {
-  text: string;
-  position: IHighlight["position"];
-  pageNumber: number;
-}): PdfPassageAnchor {
-  const boundingRect = {
-    ...toRectInput(position.boundingRect),
-    pageNumber: position.boundingRect.pageNumber ?? pageNumber,
-  };
-  const rects = position.rects.map((rect) => ({
-    ...toRectInput(rect),
-    pageNumber: rect.pageNumber ?? pageNumber,
-  }));
-  const isSinglePage = [boundingRect, ...rects].every(
-    (rect) => rect.pageNumber === pageNumber,
-  );
-
-  if (
-    rects.length === 0 ||
-    !finiteRect(boundingRect) ||
-    !rects.every(finiteRect) ||
-    !isSinglePage
-  ) {
-    return { version: 1, kind: "quote", exact: text };
-  }
-
-  return {
-    version: 1,
-    kind: "selection",
-    exact: text,
-    position: { boundingRect, rects },
-  };
-}
+const desktopBookmarkApi: BookmarkApi = {
+  list: (documentId) => window.uxieAPI.listBookmarks(documentId),
+  create: (input) => window.uxieAPI.createBookmark(input),
+  rename: (id, label) => window.uxieAPI.renameBookmark(id, label),
+  remove: (id) => window.uxieAPI.deleteBookmark(id),
+};
 
 type NotesEditor = {
   insertBlocks: (blocks: unknown[], ref: unknown) => void;
@@ -280,42 +234,12 @@ function ReaderContent({
   onSettings: () => void;
   onTitleSaved: (title: string) => void;
 }) {
-  const [highlights, setHighlights] = useState<IHighlight[]>(() =>
+  const [highlights, setHighlights] = useState<ReaderHighlight[]>(() =>
     doc.highlights
       .map(toViewerHighlight)
-      .filter((h): h is IHighlight => h !== null),
+      .filter((h): h is ReaderHighlight => h !== null),
   );
   const [error, setError] = useState<string | null>(null);
-  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
-  const [bookmarksLoading, setBookmarksLoading] = useState(true);
-  const [savingPageBookmark, setSavingPageBookmark] = useState(false);
-  const [bookmarkAnnouncement, setBookmarkAnnouncement] = useState<{
-    id: string;
-    message: string;
-  } | null>(null);
-  const [focusedBookmark, setFocusedBookmark] = useState<PdfSourceFocus | null>(
-    null,
-  );
-  const [droppingPin, setDroppingPin] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    setBookmarksLoading(true);
-    window.uxieAPI
-      .listBookmarks(docId)
-      .then((rows) => {
-        if (!cancelled) setBookmarks(rows);
-      })
-      .catch((cause) => {
-        if (!cancelled) setError(message(cause));
-      })
-      .finally(() => {
-        if (!cancelled) setBookmarksLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [docId]);
 
   const [pdfViewer, setPdfViewer] = useState<PdfViewerInstance | null>(null);
   const [reflowed, setReflowed] = useState(false);
@@ -402,12 +326,14 @@ function ReaderContent({
   async function addHighlight(
     position: ScaledPosition,
     content: { text?: string; image?: string },
+    color: HighlightColor,
   ) {
     const hlId = createId();
     const isText = !content.image;
+    const selectedText = isText ? (content.text ?? null) : null;
     setHighlights((prev) => [
       ...prev,
-      { id: hlId, position, content, comment: { text: "", emoji: "" } },
+      { id: hlId, position, color, text: selectedText },
     ]);
 
     // Stored as a file so the note holds a url, not base64 that every autosave
@@ -437,6 +363,8 @@ function ReaderContent({
         pageNumber: position.pageNumber,
         boundingRect: toRectInput(position.boundingRect),
         rects: position.rects.map(toRectInput),
+        color,
+        selectedText,
         imageUrl,
       });
     } catch (e) {
@@ -454,207 +382,47 @@ function ReaderContent({
     }
   }
 
-  const rememberBookmark = useCallback((bookmark: Bookmark) => {
-    setBookmarks((current) => [
-      bookmark,
-      ...current.filter((item) => item.id !== bookmark.id),
-    ]);
-  }, []);
-
-  const addPageBookmark = useCallback(
-    async (pageNumber: number) => {
-      setSavingPageBookmark(true);
-      try {
-        rememberBookmark(
-          await window.uxieAPI.createBookmark({
-            documentId: docId,
-            pageNumber,
-          }),
-        );
-        setBookmarkAnnouncement({
-          id: createId(),
-          message: `Page ${pageNumber} bookmarked`,
-        });
-      } catch (cause) {
-        setError(message(cause));
-      } finally {
-        setSavingPageBookmark(false);
-      }
-    },
-    [docId, rememberBookmark],
-  );
-
-  async function addPassageBookmark({
-    content,
-    position,
-  }: {
-    content: { text?: string; image?: string };
-    position: IHighlight["position"];
-  }) {
-    const text = content.text?.trim();
-    const pageNumber =
-      position.pageNumber ?? position.boundingRect.pageNumber ?? null;
-    if (!text || !pageNumber) return;
-    if (text.length > MAX_BOOKMARK_PASSAGE_LENGTH) {
-      setError("This passage is too long to bookmark. Select less text.");
-      return;
-    }
-
-    try {
-      rememberBookmark(
-        await window.uxieAPI.createBookmark({
-          documentId: docId,
-          pageNumber,
-          location: passageAnchorFromSelection({ text, position, pageNumber }),
-        }),
-      );
-      setBookmarkAnnouncement({
-        id: createId(),
-        message: "Passage bookmarked",
-      });
-    } catch (cause) {
-      setError(message(cause));
-    }
-  }
-
-  const openBookmark = useCallback((bookmark: Bookmark) => {
-    setFocusedBookmark({
-      bookmarkId: bookmark.id,
-      requestId: createId(),
-      pageNumber: bookmark.pageNumber,
-      location: bookmark.location,
-    });
-  }, []);
-
-  const endBookmarkFocus = useCallback(() => setFocusedBookmark(null), []);
-
-  const pins = useMemo(
-    () =>
-      bookmarks.flatMap((bookmark): PagePin[] =>
-        bookmark.location?.kind === "point"
-          ? [
-              {
-                id: bookmark.id,
-                pageNumber: bookmark.pageNumber,
-                x: bookmark.location.x,
-                y: bookmark.location.y,
-                title: bookmarkTitle(bookmark),
-              },
-            ]
-          : [],
-      ),
-    [bookmarks],
-  );
-
-  const dropPin = useCallback(
-    async ({
-      pageNumber,
-      x,
-      y,
-    }: {
-      pageNumber: number;
-      x: number;
-      y: number;
-    }) => {
-      setDroppingPin(false);
-      try {
-        rememberBookmark(
-          await window.uxieAPI.createBookmark({
-            documentId: docId,
-            pageNumber,
-            location: { version: 1, kind: "point", x, y },
-          }),
-        );
-        setBookmarkAnnouncement({
-          id: createId(),
-          message: `Pin dropped on page ${pageNumber}`,
-        });
-      } catch (cause) {
-        setError(message(cause));
-      }
-    },
-    [docId, rememberBookmark],
-  );
-  const cancelPinDrop = useCallback(() => setDroppingPin(false), []);
-
-  const renameBookmark = useCallback(
-    async (bookmark: Bookmark, label: string | null) => {
-      try {
-        const renamed = await window.uxieAPI.renameBookmark(bookmark.id, label);
-        setBookmarks((current) =>
-          current.map((item) => (item.id === renamed.id ? renamed : item)),
-        );
-        setBookmarkAnnouncement({
-          id: createId(),
-          message: renamed.label
-            ? "Bookmark renamed"
-            : "Bookmark label removed",
-        });
-      } catch (cause) {
-        setError(message(cause));
-        throw cause;
-      }
-    },
-    [],
-  );
-
-  const deleteBookmark = useCallback(async (bookmark: Bookmark) => {
-    try {
-      await window.uxieAPI.deleteBookmark(bookmark.id);
-    } catch (cause) {
-      setError(message(cause));
-      return;
-    }
-    setBookmarks((current) =>
-      current.filter((item) => item.id !== bookmark.id),
-    );
-    setFocusedBookmark((focused) =>
-      focused?.bookmarkId === bookmark.id ? null : focused,
-    );
-    setBookmarkAnnouncement({ id: createId(), message: "Bookmark deleted" });
-  }, []);
-
-  const togglePinDrop = useCallback(
-    () => setDroppingPin((active) => !active),
-    [],
-  );
-
-  const bookmarkControls = useMemo(
-    (): BookmarkControlsProps => ({
-      bookmarks,
-      pageNumber: pageNumberInView,
-      loading: bookmarksLoading,
-      savingPage: savingPageBookmark,
-      droppingPin,
-      pinDropUnavailable: reflowed,
-      onTogglePinDrop: togglePinDrop,
-      onAddPage: addPageBookmark,
-      onOpenBookmark: openBookmark,
-      onRenameBookmark: renameBookmark,
-      onDeleteBookmark: deleteBookmark,
-    }),
-    [
-      bookmarks,
-      pageNumberInView,
-      bookmarksLoading,
-      savingPageBookmark,
-      droppingPin,
-      reflowed,
-      togglePinDrop,
-      addPageBookmark,
-      openBookmark,
-      renameBookmark,
-      deleteBookmark,
-    ],
-  );
+  const {
+    controls: bookmarkControls,
+    highlighterProps: bookmarkHighlighterProps,
+    announcement: bookmarkAnnouncement,
+    cancelPinDrop,
+  } = useBookmarks({
+    documentId: docId,
+    api: desktopBookmarkApi,
+    pageNumberInView,
+    reflowed,
+    onError: setError,
+  });
 
   async function deleteHighlight(hlId: string) {
-    const prev = highlights;
+    const removed = highlights.find((h) => h.id === hlId);
     setHighlights((hs) => hs.filter((h) => h.id !== hlId));
     try {
       await window.uxieAPI.deleteHighlight(hlId);
     } catch (e) {
-      setHighlights(prev);
+      if (removed) {
+        setHighlights((hs) =>
+          hs.some((h) => h.id === hlId) ? hs : [...hs, removed],
+        );
+      }
+      setError(message(e));
+    }
+  }
+
+  async function recolorHighlight(hlId: string, color: HighlightColor) {
+    const before = highlights.find((h) => h.id === hlId)?.color;
+    setHighlights((hs) => hs.map((h) => (h.id === hlId ? { ...h, color } : h)));
+    try {
+      await window.uxieAPI.updateHighlightColor(hlId, color);
+    } catch (e) {
+      if (before) {
+        setHighlights((hs) =>
+          hs.map((h) =>
+            h.id === hlId && h.color === color ? { ...h, color: before } : h,
+          ),
+        );
+      }
       setError(message(e));
     }
   }
@@ -713,13 +481,7 @@ function ReaderContent({
             </div>
           </div>
           <div className="relative flex-1 overflow-hidden">
-            <div className="sr-only" aria-live="polite" role="status">
-              {bookmarkAnnouncement ? (
-                <span key={bookmarkAnnouncement.id}>
-                  {bookmarkAnnouncement.message}
-                </span>
-              ) : null}
-            </div>
+            <BookmarkAnnouncer announcement={bookmarkAnnouncement} />
             {error && (
               <p
                 className="absolute left-2 top-2 z-50 rounded bg-danger-subtle px-2 py-1 text-xs text-danger"
@@ -740,10 +502,13 @@ function ReaderContent({
                   pdfScaleValue={pdfScaleValue}
                   highlights={highlights}
                   showAiFeatures={doc.isVectorised}
-                  addHighlight={({ content, position }) =>
-                    void addHighlight(position as ScaledPosition, content)
+                  addHighlight={({ content, position, color }) =>
+                    void addHighlight(position as ScaledPosition, content, color)
                   }
                   deleteHighlight={(hid) => void deleteHighlight(hid)}
+                  recolorHighlight={(hid, color) =>
+                    void recolorHighlight(hid, color)
+                  }
                   updateAreaHighlight={(hid, boundingRect) =>
                     void updateArea(
                       hid,
@@ -751,15 +516,7 @@ function ReaderContent({
                     )
                   }
                   readSelectedText={readSelectedText}
-                  addBookmark={(selection) =>
-                    void addPassageBookmark(selection)
-                  }
-                  focusedSource={focusedBookmark}
-                  onSourceFocusEnd={endBookmarkFocus}
-                  pins={pins}
-                  pinDropActive={droppingPin}
-                  onPinDrop={dropPin}
-                  onPinDropCancel={cancelPinDrop}
+                  {...bookmarkHighlighterProps}
                   onZoomChange={handleZoomChange}
                   onReflowChange={setReflowed}
                 />

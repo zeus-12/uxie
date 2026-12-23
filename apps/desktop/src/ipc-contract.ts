@@ -28,6 +28,7 @@ import type {
   ReaderStateInput,
   RectInput,
 } from "@uxie/shared/schema";
+import type { HighlightColor } from "@uxie/shared/lib/highlight-colors";
 import type {
   PdfChunk,
   PdfPageText,
@@ -147,6 +148,10 @@ export interface IpcInvokeContract {
     args: [id: string, boundingRect: RectInput];
     result: void;
   };
+  "highlights:updateColor": {
+    args: [id: string, color: HighlightColor];
+    result: void;
+  };
 
   "bookmarks:list": { args: [documentId: string]; result: Bookmark[] };
   "bookmarks:create": {
@@ -257,6 +262,7 @@ export const API_INVOKE = {
   addHighlight: "highlights:add",
   deleteHighlight: "highlights:delete",
   updateAreaHighlight: "highlights:updateArea",
+  updateHighlightColor: "highlights:updateColor",
 
   listBookmarks: "bookmarks:list",
   createBookmark: "bookmarks:create",

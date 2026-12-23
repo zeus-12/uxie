@@ -28,6 +28,7 @@ import {
   isQuietBookmarkTitle,
 } from "../../../lib/bookmarks";
 import { cn } from "../../../lib/utils";
+import { useBookmarkLinkStore } from "../../../lib/store";
 import { ToolbarPopover } from "./toolbar-popover";
 
 export interface BookmarkControlsProps {
@@ -99,6 +100,20 @@ export function BookmarkControls({
   onOpenChange: (open: boolean) => void;
 }) {
   const pageSaved = isPageBookmarked(bookmarks, pageNumber);
+  const { revealedId, clearReveal, hover } = useBookmarkLinkStore();
+
+  const onOpenChangeRef = useRef(onOpenChange);
+  useEffect(() => {
+    onOpenChangeRef.current = onOpenChange;
+  });
+
+  useEffect(() => {
+    if (revealedId) onOpenChangeRef.current(true);
+  }, [revealedId]);
+
+  useEffect(() => {
+    if (!open) clearReveal();
+  }, [open, clearReveal]);
 
   return (
     <ToolbarPopover
@@ -172,6 +187,8 @@ export function BookmarkControls({
               <BookmarkRow
                 key={bookmark.id}
                 bookmark={bookmark}
+                selected={bookmark.id === revealedId}
+                onHover={(hovering) => hover(hovering ? bookmark.id : null)}
                 onOpen={() => {
                   onOpenChange(false);
                   onOpenBookmark(bookmark);
@@ -233,13 +250,27 @@ export function PinDropHint({ onCancel }: { onCancel: () => void }) {
   );
 }
 
+function revealInList(row: HTMLElement) {
+  const list = row.closest<HTMLElement>("[role=list]");
+  if (!list) return;
+  const rowBox = row.getBoundingClientRect();
+  const listBox = list.getBoundingClientRect();
+  if (rowBox.top < listBox.top) list.scrollTop -= listBox.top - rowBox.top;
+  else if (rowBox.bottom > listBox.bottom)
+    list.scrollTop += rowBox.bottom - listBox.bottom;
+}
+
 function BookmarkRow({
   bookmark,
+  selected,
+  onHover,
   onOpen,
   onRename,
   onDelete,
 }: {
   bookmark: Bookmark;
+  selected: boolean;
+  onHover: (hovering: boolean) => void;
   onOpen: () => void;
   onRename: (label: string | null) => Promise<void>;
   onDelete: () => void;
@@ -252,6 +283,13 @@ function BookmarkRow({
   const Icon = KIND_ICON[bookmarkKind(bookmark)];
   const title = bookmarkTitle(bookmark);
   const rowTitle = bookmarkRowTitle(bookmark);
+
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!selected || !row) return;
+    revealInList(row);
+    row.focus({ preventScroll: true });
+  }, [selected]);
 
   useEffect(() => {
     if (!editing) return;
@@ -319,7 +357,10 @@ function BookmarkRow({
   return (
     <div
       role="listitem"
-      className="group relative flex items-center rounded-md transition-colors duration-100 hover:bg-muted has-[:focus-visible]:bg-muted"
+      data-selected={selected || undefined}
+      onPointerEnter={() => onHover(true)}
+      onPointerLeave={() => onHover(false)}
+      className="group relative flex items-center rounded-md transition-colors duration-100 hover:bg-muted has-[:focus-visible]:bg-muted data-[selected]:bg-[hsl(var(--palette-blue)/0.12)]"
     >
       <button
         ref={rowRef}
@@ -346,11 +387,11 @@ function BookmarkRow({
         >
           {rowTitle}
         </span>
-        <span className="w-[3.25rem] shrink-0 text-right text-xs tabular-nums text-muted-foreground transition-opacity duration-100 group-hover:opacity-0 group-has-[:focus-visible]:opacity-0">
+        <span className="w-[3.25rem] shrink-0 text-right text-xs tabular-nums text-muted-foreground transition-opacity duration-100 group-hover:opacity-0 group-has-[:focus-visible]:opacity-0 group-data-[selected]:opacity-0">
           {bookmark.pageNumber}
         </span>
       </button>
-      <div className="absolute right-1 flex opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100">
+      <div className="absolute right-1 flex opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 group-data-[selected]:opacity-100">
         <button
           type="button"
           onClick={startEditing}

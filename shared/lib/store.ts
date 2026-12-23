@@ -1,10 +1,13 @@
 import { PDF_BACKGROUND_COLOURS } from "./constants";
 import { type BlockNoteEditorType } from "../types/editor";
 import { type RetrievedChunk } from "./chat";
+import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { PopoverSide } from "./popover-placement";
 import { getEngineFromVoice, type TTSEngineType, type TTSVoiceId } from "./tts";
 import { BROWSER_VOICES } from "./tts/providers/browser-provider";
+import { DEFAULT_HIGHLIGHT_COLOR, type HighlightColor } from "./highlight-colors";
 
 type EditorStore = {
   editor: BlockNoteEditorType | null;
@@ -41,8 +44,22 @@ export const useChatStore = create<ChatMessageStore>((set) => ({
 
 export type PageColour = (typeof PDF_BACKGROUND_COLOURS)[number] | "theme";
 
+export const ORIGINAL_PAGE_COLOUR = PDF_BACKGROUND_COLOURS[0];
+
+// v1 defaulted to "theme", which inverted PDFs in dark mode without the reader asking for it.
+export function migratePdfPageColour(
+  stored: unknown,
+  version: number,
+): PageColour {
+  if (stored === "theme") return version < 2 ? ORIGINAL_PAGE_COLOUR : "theme";
+  return (
+    PDF_BACKGROUND_COLOURS.find((colour) => colour === stored) ??
+    ORIGINAL_PAGE_COLOUR
+  );
+}
+
 // "#FFF" was the only page colour while the app was light-only; "theme" is still white in light.
-function migratePageColour(stored: unknown): PageColour {
+function migrateArticleBackgroundColour(stored: unknown): PageColour {
   return (
     PDF_BACKGROUND_COLOURS.find(
       (colour) => colour === stored && colour !== PDF_BACKGROUND_COLOURS[0],
@@ -78,6 +95,9 @@ interface PdfSettingsStore {
 
   reflowOnZoom: boolean;
   setReflowOnZoom: (enabled: boolean) => void;
+
+  highlightColor: HighlightColor;
+  setHighlightColor: (color: HighlightColor) => void;
 }
 
 export const usePdfSettingsStore = create<PdfSettingsStore>()(
@@ -108,18 +128,24 @@ export const usePdfSettingsStore = create<PdfSettingsStore>()(
       rsvpWpm: 300,
       setRsvpWpm: (wpm) => set({ rsvpWpm: wpm }),
 
-      pageColour: "theme",
+      pageColour: ORIGINAL_PAGE_COLOUR,
       setPageColour: (colour) => set({ pageColour: colour }),
 
       reflowOnZoom: false,
       setReflowOnZoom: (enabled) => set({ reflowOnZoom: enabled }),
+
+      highlightColor: DEFAULT_HIGHLIGHT_COLOR,
+      setHighlightColor: (color) => set({ highlightColor: color }),
     }),
     {
       name: "pdf-settings",
-      version: 1,
-      migrate: (persisted) => {
+      version: 2,
+      migrate: (persisted, version) => {
         const state = persisted as PdfSettingsStore;
-        return { ...state, pageColour: migratePageColour(state.pageColour) };
+        return {
+          ...state,
+          pageColour: migratePdfPageColour(state.pageColour, version),
+        };
       },
     },
   ),
@@ -155,7 +181,9 @@ export const useArticleSettingsStore = create<ArticleSettingsStore>()(
         const state = persisted as ArticleSettingsStore;
         return {
           ...state,
-          backgroundColour: migratePageColour(state.backgroundColour),
+          backgroundColour: migrateArticleBackgroundColour(
+            state.backgroundColour,
+          ),
         };
       },
     },
@@ -166,6 +194,29 @@ type JumpToHighlight = (
   highlightId: string,
   fallbackPageNumber?: number,
 ) => void;
+
+interface HighlightColorStore {
+  colors: ReadonlyMap<string, HighlightColor>;
+  setColors: (colors: ReadonlyMap<string, HighlightColor>) => void;
+}
+
+export const useHighlightColorStore = create<HighlightColorStore>((set) => ({
+  colors: new Map(),
+  setColors: (colors) => set({ colors }),
+}));
+
+export function usePublishHighlightColors(
+  highlights: ReadonlyArray<{ id: string; color: HighlightColor }>,
+) {
+  const colors = useMemo(
+    () => new Map(highlights.map((h) => [h.id, h.color])),
+    [highlights],
+  );
+  const setColors = useHighlightColorStore((s) => s.setColors);
+  useEffect(() => setColors(colors), [colors, setColors]);
+  useEffect(() => () => setColors(new Map()), [setColors]);
+  return colors;
+}
 
 interface HighlightJumpStore {
   jumpToHighlight: JumpToHighlight | null;
@@ -217,5 +268,36 @@ export const useSidebarTabStore = create<SidebarTabStore>()(
       setTab: (tab) => set({ tab }),
     }),
     { name: "sidebar-tab" },
+  ),
+);
+
+interface BookmarkLinkStore {
+  revealedId: string | null;
+  hoveredId: string | null;
+  reveal: (id: string) => void;
+  clearReveal: () => void;
+  hover: (id: string | null) => void;
+}
+
+export const useBookmarkLinkStore = create<BookmarkLinkStore>((set) => ({
+  revealedId: null,
+  hoveredId: null,
+  reveal: (revealedId) => set({ revealedId }),
+  clearReveal: () => set({ revealedId: null, hoveredId: null }),
+  hover: (hoveredId) => set({ hoveredId }),
+}));
+
+interface PopoverPreferenceStore {
+  popoverSide: PopoverSide;
+  setPopoverSide: (side: PopoverSide) => void;
+}
+
+export const usePopoverPreferenceStore = create<PopoverPreferenceStore>()(
+  persist(
+    (set) => ({
+      popoverSide: "bottom",
+      setPopoverSide: (popoverSide) => set({ popoverSide }),
+    }),
+    { name: "popover-preference" },
   ),
 );

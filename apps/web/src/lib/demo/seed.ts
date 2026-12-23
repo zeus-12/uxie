@@ -1,4 +1,6 @@
 import { type HighlightPositionType } from "@/types/highlight";
+import type { HighlightColor } from "@uxie/shared/lib/highlight-colors";
+import type { Bookmark } from "@uxie/shared/schema";
 
 /**
  * Static seed data for the unauthenticated demo experience.
@@ -13,7 +15,11 @@ import { type HighlightPositionType } from "@/types/highlight";
 export interface DemoHighlight {
   id: string;
   position: HighlightPositionType;
+  color: HighlightColor;
+  text?: string | null;
 }
+
+export type DemoBookmark = Omit<Bookmark, "createdAt"> & { createdAt: number };
 
 export interface DemoDoc {
   id: string;
@@ -25,6 +31,7 @@ export interface DemoDoc {
   lastReadPage: number;
   zoomLevel: number | null;
   highlights: DemoHighlight[];
+  bookmarks: DemoBookmark[];
 }
 
 export const DEMO_DOC_SEED: DemoDoc = {
@@ -37,6 +44,7 @@ export const DEMO_DOC_SEED: DemoDoc = {
   lastReadPage: 1,
   zoomLevel: null,
   highlights: [],
+  bookmarks: [],
 };
 
 export interface DemoFlashcard {

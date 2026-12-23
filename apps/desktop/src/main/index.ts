@@ -22,6 +22,7 @@ import {
   listDocuments,
   renameBookmark,
   updateAreaHighlight,
+  updateHighlightColor,
   updateDocumentNotes,
   updateDocumentTitle,
   updateReaderState,
@@ -30,7 +31,7 @@ import {
   parseBookmarkId,
   parseBookmarkLabel,
   parseCreateBookmarkInput,
-} from "./bookmark-input";
+} from "@uxie/shared/lib/bookmark-input";
 import {
   deleteDocumentWithFile,
   importPdf,
@@ -112,6 +113,8 @@ const invokeHandlers: {
   "highlights:delete": (id) => deleteHighlight(getDb(), id),
   "highlights:updateArea": (id, boundingRect) =>
     updateAreaHighlight(getDb(), id, boundingRect),
+  "highlights:updateColor": (id, color) =>
+    updateHighlightColor(getDb(), id, color),
 
   "bookmarks:list": (documentId) =>
     listBookmarks(getDb(), parseBookmarkId(documentId)),

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   parseBookmarkLabel,
   parseCreateBookmarkInput,
-} from "../src/main/bookmark-input";
+} from "@uxie/shared/lib/bookmark-input";
 
 describe("bookmark IPC input", () => {
   it("normalises an empty label to null", () => {

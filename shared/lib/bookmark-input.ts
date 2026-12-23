@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { MAX_BOOKMARK_PASSAGE_LENGTH } from "@uxie/shared/lib/bookmarks";
+import { MAX_BOOKMARK_PASSAGE_LENGTH } from "./bookmarks";
 import type {
   BookmarkLocation,
   CreateBookmarkInput,
-} from "@uxie/shared/schema";
+} from "../schema";
 
 const idSchema = z.string().trim().min(1);
 
@@ -55,7 +55,7 @@ const labelSchema = z
   .union([z.string().trim().max(80), z.null()])
   .transform((label) => label || null);
 
-const createBookmarkInputSchema: z.ZodType<CreateBookmarkInput> = z
+export const createBookmarkInputSchema: z.ZodType<CreateBookmarkInput> = z
   .object({
     documentId: idSchema,
     pageNumber: z.number().int().positive(),
@@ -90,3 +90,6 @@ export const parseBookmarkLabel = (input: unknown): string | null =>
 
 export const parseCreateBookmarkInput = (input: unknown): CreateBookmarkInput =>
   createBookmarkInputSchema.parse(input);
+
+export const parseBookmarkLocation = (input: unknown): BookmarkLocation | null =>
+  locationSchema.nullable().parse(input);

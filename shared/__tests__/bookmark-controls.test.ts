@@ -6,6 +6,12 @@ import {
   isQuietBookmarkTitle,
 } from "@uxie/shared/lib/bookmarks";
 import type { Bookmark, BookmarkLocation } from "@uxie/shared/schema";
+import { useBookmarkLinkStore } from "@uxie/shared/lib/store";
+import {
+  bookmarkMarkerHighlight,
+  bookmarkMarkerId,
+  passageLines,
+} from "@uxie/shared/components/pdf-reader/bookmark-markers";
 import React from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -70,7 +76,10 @@ function cleanup() {
   container = null;
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  useBookmarkLinkStore.getState().clearReveal();
+});
 
 function renderControls(
   props: Partial<React.ComponentProps<typeof BookmarkControls>> = {},
@@ -110,7 +119,89 @@ const button = (name: string) =>
     (b) => b.textContent?.trim() === name || b.getAttribute("aria-label") === name,
   );
 
+describe("bookmark markers", () => {
+  it("hangs a page bookmark from the page's top-right corner", () => {
+    const marker = bookmarkMarkerHighlight(bookmark("a", 3));
+    expect(marker?.id).toBe(bookmarkMarkerId("a"));
+    expect(marker?.position.boundingRect).toMatchObject({ x1: 1, y1: 0 });
+    expect(marker?.position.pageNumber).toBe(3);
+  });
+
+  it("places a pin at its saved point", () => {
+    expect(
+      bookmarkMarkerHighlight(pin("b", 4))?.position.boundingRect,
+    ).toMatchObject({ x1: 0.5, y1: 0.5, pageNumber: 4 });
+  });
+
+  it("underlines a passage's saved rects and skips passages without a position", () => {
+    const rect = { x1: 10, y1: 20, x2: 90, y2: 30, width: 600, height: 800 };
+    const marker = bookmarkMarkerHighlight(
+      bookmark("c", 5, {
+        version: 1,
+        kind: "selection",
+        exact: "text",
+        position: { boundingRect: rect, rects: [rect, { ...rect, pageNumber: 6 }] },
+      }),
+    );
+    expect(marker?.position.rects.map((r) => r.pageNumber)).toEqual([5, 6]);
+    expect(bookmarkMarkerHighlight(passage("d", 5, "text"))).toBeNull();
+  });
+
+  it("draws one underline per line even when a line has overlapping spans", () => {
+    expect(
+      passageLines([
+        { left: 200, top: 40, width: 50, height: 18 },
+        { left: 10, top: 10, width: 100, height: 20 },
+        { left: 90, top: 12, width: 80, height: 18 },
+      ]),
+    ).toEqual([
+      { left: 10, top: 10, width: 160, height: 20 },
+      { left: 200, top: 40, width: 50, height: 18 },
+    ]);
+  });
+});
+
 describe("BookmarkControls", () => {
+  it("opens with the row selected when its marker is clicked on the page", () => {
+    const handlers = renderControls({
+      open: false,
+      bookmarks: [pin("a", 2, "First"), pin("b", 2, "Second")],
+    });
+    flushSync(() => useBookmarkLinkStore.getState().reveal("b"));
+    expect(handlers.onOpenChange).toHaveBeenCalledWith(true);
+
+    renderControls({
+      bookmarks: [pin("a", 2, "First"), pin("b", 2, "Second")],
+    });
+    const row = button("Second, page 2")!;
+    expect(row.closest("[role=listitem]")?.hasAttribute("data-selected")).toBe(
+      true,
+    );
+    expect(document.activeElement).toBe(row);
+    expect(
+      button("First, page 2")!
+        .closest("[role=listitem]")
+        ?.hasAttribute("data-selected"),
+    ).toBe(false);
+  });
+
+  it("forgets the revealed bookmark once the list closes", () => {
+    useBookmarkLinkStore.getState().reveal("a");
+    renderControls({ bookmarks: [pin("a", 2)] });
+    expect(useBookmarkLinkStore.getState().revealedId).toBe("a");
+    renderControls({ open: false, bookmarks: [pin("a", 2)] });
+    expect(useBookmarkLinkStore.getState().revealedId).toBeNull();
+  });
+
+  it("lights the page marker while its row is hovered", () => {
+    renderControls({ bookmarks: [pin("a", 2, "First")] });
+    const item = button("First, page 2")!.closest("[role=listitem]")!;
+    flushSync(() =>
+      item.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })),
+    );
+    expect(useBookmarkLinkStore.getState().hoveredId).toBe("a");
+  });
+
   it("shows the count on the trigger and the empty state in the popover", () => {
     renderControls();
     expect(button("Bookmarks, 0 saved")?.textContent).toBe("0");

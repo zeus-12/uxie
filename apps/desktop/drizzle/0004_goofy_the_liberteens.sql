@@ -8,4 +8,5 @@ CREATE TABLE `Bookmark` (
 	FOREIGN KEY (`documentId`) REFERENCES `Document`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
-CREATE INDEX `Bookmark_documentId_createdAt_idx` ON `Bookmark` (`documentId`,`createdAt`);
+CREATE INDEX `Bookmark_documentId_createdAt_idx` ON `Bookmark` (`documentId`,`createdAt`);--> statement-breakpoint
+CREATE UNIQUE INDEX `Bookmark_documentId_pageNumber_page_key` ON `Bookmark` (`documentId`,`pageNumber`) WHERE "Bookmark"."location" IS NULL;
