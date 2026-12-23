@@ -5,7 +5,7 @@
 set -eu
 
 WORKTREE=$(cd "${1:?usage: fix-electron.sh <worktree>}" && pwd)
-ELECTRON_DIR=$(ls -d "$WORKTREE"/node_modules/.pnpm/electron@*/node_modules/electron | head -1)
+ELECTRON_DIR=$(cd "$WORKTREE/apps/desktop/node_modules/electron" && pwd -P)
 VERSION=$(node -p "require('$ELECTRON_DIR/package.json').version")
 ARCH=$(uname -m | sed 's/x86_64/x64/')
 ZIP_NAME="electron-v$VERSION-darwin-$ARCH.zip"

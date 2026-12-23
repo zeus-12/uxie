@@ -67,7 +67,7 @@ try {
   await dialogBox.getByText(basename(pdfB)).first().waitFor();
   check("opening a PDF while reading keeps the reader open", (await page.locator(".page[data-page-number]").count()) > 0);
   execFileSync("open", ["-a", appPath, pdfA]);
-  await page.getByText("The other PDF will open after this one.").waitFor();
+  await page.getByText("Another PDF is waiting. Finish this one first.").waitFor();
   check("a PDF opened during a review is announced and waits", await dialogBox.getByText(basename(pdfB)).first().isVisible());
   await dialogBox.getByRole("button", { name: "Import" }).click();
   await dialogBox.getByText(basename(pdfA)).first().waitFor();

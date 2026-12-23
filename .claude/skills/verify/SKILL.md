@@ -51,9 +51,13 @@ Each case is a script in `cases/`. Run it with `OUT=<dir> DEMO_OUT=<dir> .claude
 
 - `desktop-import-ocr.ts <cdp> <inspect> <scanned.pdf>`: Add PDF → review dialog → OCR → import; fails unless page 1 gets a real text layer.
 - `desktop-import-cancel.ts <cdp> <inspect> <scanned.pdf>`: cancelling an import mid-OCR leaves nothing behind and the next import works.
+- `desktop-import-interrupted.ts <cdp> <inspect> <a.pdf> <b.pdf>`: closing the dialog mid-pick or mid-drop, and PDFs that can't be read, never block later imports.
 - `desktop-packaged-native.ts <Uxie.app> <cdp> <inspect> <a.pdf> <b.pdf>`: launches a packaged build itself, then checks PDFs opened from Finder, the app menu, updates and window state.
+- `desktop-memory.ts <cdp> <inspect> <book title>`: per-process memory while opening, scrolling and closing a long PDF. Run it on `prod` before and after touching the reader. `nodes` and `canvases` must not grow with scrolling, and `closed` must have no canvases.
 
 ## Known noise
 
 - `apps/web` `sidebar.test.ts` fails on `main` under Node 26 (`localStorage.setItem` undefined). Not caused by your change.
 - `next dev` mounts the PDF highlighter twice (React strict mode), so pages render twice in dev only.
+- Muting the window (`setAudioMuted`) makes system-voice speech end instantly, so read-aloud looks broken. Set the utterance volume to 0 instead.
+- `desktop-packaged-native.ts` needs PDFs with real text on page 1; an image-only cover times out.

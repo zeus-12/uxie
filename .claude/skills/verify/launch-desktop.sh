@@ -18,7 +18,7 @@ for port in "$CDP" "$INSPECT"; do
   if lsof -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then echo "port $port is already in use" >&2; exit 1; fi
 done
 
-ELECTRON_DIR=$(ls -d "$WORKTREE"/node_modules/.pnpm/electron@*/node_modules/electron | head -1)
+ELECTRON_DIR=$(cd "$WORKTREE/apps/desktop/node_modules/electron" && pwd -P)
 [ -f "$ELECTRON_DIR/path.txt" ] || sh "$HERE/fix-electron.sh" "$WORKTREE"
 
 mkdir -p "$USERDATA"
