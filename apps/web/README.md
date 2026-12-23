@@ -31,7 +31,7 @@ Fill in the values (`.env.example` documents each one). You'll need:
 
 | Service                  | Vars                                                    |
 | ------------------------ | ------------------------------------------------------- |
-| Supabase Postgres        | `DATABASE_URL`                                          |
+| Supabase Postgres        | `DATABASE_URL`, `DIRECT_URL`                            |
 | NextAuth                 | `NEXTAUTH_SECRET` (`openssl rand -base64 32`), `NEXTAUTH_URL` |
 | Google OAuth             | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`              |
 | Google Gemini            | `GOOGLE_GENERATIVE_AI_API_KEY`                          |
@@ -68,6 +68,26 @@ Run via `pnpm --filter @uxie/web <script>`:
 | `lint`            | `next lint`                                   |
 | `test`            | Vitest                                        |
 | `scripts:db-dump` | Dump the DB to the Supabase `database-backups` bucket |
+
+## Database migrations
+
+Change `prisma/schema.prisma`, then generate the migration against a local database:
+
+```bash
+pnpm --filter @uxie/web exec prisma migrate dev --name <what_changed>
+```
+
+- **On a PR**, the Migrations check applies every migration to an empty Postgres and fails if the
+  result doesn't match `schema.prisma`.
+- **On a production deploy**, `scripts/vercel-build.sh` builds the app, then runs
+  `prisma migrate deploy`. If either fails, the deploy fails and the current version stays live.
+  Preview deploys never migrate.
+
+Migrations run while the previous version is still serving, so they must work with it: add columns
+first, and drop or rename them in a later release once nothing reads them.
+
+If a migration fails halfway, later deploys stop on it. Fix the database, then mark it with
+`prisma migrate resolve --applied <name>` or `--rolled-back <name>` and redeploy.
 
 ## Things worth knowing
 
