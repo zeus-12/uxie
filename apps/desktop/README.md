@@ -59,8 +59,7 @@ Otherwise Electron throws a `NODE_MODULE_VERSION` mismatch on startup.
 
 ## Where your data lives
 
-`~/Library/Application Support/Uxie/` (dev builds use `.../@uxie/desktop/`, derived from
-the package name):
+`~/Library/Application Support/Uxie/`:
 
 ```
 uxie.db          SQLite — documents, highlights, notes, flashcards, messages, vectors
@@ -111,21 +110,36 @@ Run via `pnpm --filter @uxie/desktop <script>`:
 | `test`          | Vitest (rebuilds native module for Node — see above) |
 | `rebuild`       | Rebuild `better-sqlite3` for Electron                |
 | `db:generate`   | Generate a Drizzle migration from the shared schema  |
-| `pack` / `pack:dmg` | Local unsigned macOS build → `dist/`             |
+| `pack` / `pack:dmg` | Local macOS app / DMG → `dist/`                |
 
-## Packaging
+## Packaging and releases
 
-`electron-builder.yml` targets **macOS arm64, DMG only**. Two things it gets right that are
-easy to break:
+`electron-builder.yml` targets **macOS arm64, DMG only**. Things that are easy to break:
 
-- `sqlite-vec` is `asarUnpack`ed — it's a loadable `.dylib` and must be a real file on disk.
+- Only `dependencies` ship as `node_modules`; everything in `devDependencies` is bundled by
+  electron-vite. Put a package in `dependencies` only if it can't be bundled (native modules,
+  pdf.js and its worker).
+- `sqlite-vec` is `asarUnpack`ed and loaded from `app.asar.unpacked`: it's a `.dylib`, which
+  can't be opened from inside the asar.
 - `npmRebuild: false` — native modules are rebuilt explicitly, since electron-builder's own
   rebuild path is flaky under pnpm.
+- Releases are signed with a self-signed "Uxie Signing" certificate, so keychain access survives
+  updates. CI signs with the `UXIE_SIGNING_P12` secrets and trusts `build/uxie-signing.cer`. It isn't
+  an Apple Developer ID, so Gatekeeper still blocks a downloaded copy until quarantine is cleared.
+- `pack` and `pack:dmg` sign ad hoc, so they work without the certificate.
 
-Builds are **unsigned** (no Apple Developer ID), so first launch needs right-click → Open,
-or `xattr -dr com.apple.quarantine /Applications/Uxie.app`.
+`bash scripts/verify-dmg.sh <dmg>` checks the signature and that the packaged app shows its
+library. CI runs it before publishing.
 
-To cut a release, see the root README — `pnpm release <version>` from a clean `main`.
+To release, from a clean `main`:
 
-The app icon is generated from `shared/assets/brand/app-icon.svg` via
-`bash scripts/generate-icons.sh`.
+```bash
+pnpm release 0.2.0
+```
+
+That bumps the version, tags it and pushes. CI typechecks, tests, builds the DMG and publishes the
+GitHub Release; the script then points the cask in `zeus-12/homebrew-uxie` at it. If only the last
+step fails, rerun `bash scripts/bump-cask.sh 0.2.0`.
+
+The app checks GitHub for a newer release on launch and links to it. It can't install updates
+itself without an Apple Developer ID.

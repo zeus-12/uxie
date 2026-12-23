@@ -5,24 +5,9 @@ import { THEME_BOOTSTRAP_SCRIPT } from "../../shared/lib/theme";
 
 export default defineConfig({
   main: {
-    // Bundle (don't externalize): @uxie/shared is workspace TS source, and the
-    // AI SDK is ESM-only (@ai-sdk/openai-compatible) — Node can't require either
-    // from the CJS main bundle. Bundling also keeps a single copy of the AI SDK
-    // so models flow into streamText correctly. Native/CJS deps (better-sqlite3,
-    // drizzle-orm, etc.) stay external.
-    plugins: [
-      externalizeDepsPlugin({
-        exclude: [
-          "@uxie/shared",
-          "ai",
-          "@ai-sdk/openai-compatible",
-          "zod",
-          // Bundled because it's pulled in via @uxie/shared but isn't a direct
-          // dependency of the desktop app, so a runtime require wouldn't resolve.
-          "@langchain/textsplitters",
-        ],
-      }),
-    ],
+    // Only package.json "dependencies" stay external and ship as node_modules; anything in
+    // devDependencies is bundled, which ESM-only packages and workspace TS source need.
+    plugins: [externalizeDepsPlugin()],
     resolve: {
       alias: {
         "@uxie/shared": resolve(__dirname, "../../shared"),

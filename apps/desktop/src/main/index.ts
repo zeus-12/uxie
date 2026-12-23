@@ -1,4 +1,12 @@
-import { app, BrowserWindow, ipcMain, Menu, protocol, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  protocol,
+  shell,
+} from "electron";
 import { join } from "path";
 import type { IpcInvokeContract, ZoomDirection } from "../ipc-contract";
 import {
@@ -27,6 +35,7 @@ import {
   deleteDocumentWithFile,
   importPdf,
   pickPdf,
+  pickPdfPaths,
   migrateDocumentStorage,
   PDF_PRIVILEGE,
   registerPdfProtocol,
@@ -48,26 +57,26 @@ import { extractPdfPages } from "./pdf-text";
 import { queryEmbeddings, storeEmbeddings } from "./embeddings";
 import { createUserMessage } from "./chat-images";
 import { createMessage, getMessagesByDocId } from "./db/messages";
+import { buildMenu } from "./menu";
 import { exportNotes } from "./notes-export";
+import { queueOpenedPdfs, takeOpenedPdf } from "./opened-pdfs";
 import { exportAnnotatedPdf } from "./pdf-export";
+import { checkForUpdate } from "./updates";
+import { getInitialBounds, rememberWindowState } from "./window-state";
 
-// Without this, app.getName() falls back to package.json's "name" — the
-// workspace's "@uxie/desktop" — and userData lands in a nested "@uxie/desktop"
-// folder. Packaged builds already resolve to "Uxie" via electron-builder's
-// productName, so setting it here is what makes dev and packaged agree on one
-// directory. Must run before anything resolves app.getPath("userData").
+// Dev would otherwise use package.json's "@uxie/desktop" as its userData folder.
+// Must run before anything resolves app.getPath("userData").
 app.setName("Uxie");
+app.setAboutPanelOptions({ applicationName: "Uxie", version: "" });
 
 protocol.registerSchemesAsPrivileged([PDF_PRIVILEGE]);
 
 let mainWindow: BrowserWindow | null = null;
+let started = false;
+let settingsRequested = false;
 
 const isMac = process.platform === "darwin";
 
-// ── IPC ──────────────────────────────────────────────────────────────
-// One handler per invoke channel. Typing the table as the mapped contract
-// makes a missing/extra/mistyped handler a compile error — the contract and
-// main can't drift.
 const invokeHandlers: {
   [K in keyof IpcInvokeContract]: (
     ...args: IpcInvokeContract[K]["args"]
@@ -79,7 +88,10 @@ const invokeHandlers: {
     platform: process.platform,
   }),
 
+  "updates:check": () => checkForUpdate(),
+
   "documents:pickPdf": () => pickPdf(),
+  "documents:takeOpenedPdf": () => takeOpenedPdf(),
   "documents:import": (name, bytes) => importPdf(name, bytes),
   "documents:list": () => listDocuments(getDb()),
   "documents:get": (id) => getDocument(getDb(), id),
@@ -96,10 +108,7 @@ const invokeHandlers: {
   "documents:exportNotes": (docId, markdown) => exportNotes(docId, markdown),
 
   "highlights:add": (input) => addHighlight(getDb(), input),
-  // Deliberately leaves the screenshot on disk: the same image is embedded in
-  // the user's notes, and deleting the annotation shouldn't blank out something
-  // they wrote around. Files are still bounded — the document's folder takes
-  // them all when it goes.
+  // Leaves the screenshot on disk: the user's notes may embed it.
   "highlights:delete": (id) => deleteHighlight(getDb(), id),
   "highlights:updateArea": (id, boundingRect) =>
     updateAreaHighlight(getDb(), id, boundingRect),
@@ -112,6 +121,11 @@ const invokeHandlers: {
     renameBookmark(getDb(), parseBookmarkId(id), parseBookmarkLabel(label)),
   "bookmarks:delete": (id) => deleteBookmark(getDb(), parseBookmarkId(id)),
 
+  "settings:takeOpenRequest": () => {
+    const requested = settingsRequested;
+    settingsRequested = false;
+    return requested;
+  },
   "settings:get": () => getSettings(),
   "settings:set": (settings) => setSettings(settings),
 
@@ -160,8 +174,10 @@ function registerIpc() {
   ipcMain.on("window:zoom", (event, direction) => {
     const contents = event.sender;
     if (direction === "reset") contents.setZoomLevel(0);
-    else if (direction === "in") contents.setZoomLevel(contents.getZoomLevel() + 0.5);
-    else if (direction === "out") contents.setZoomLevel(contents.getZoomLevel() - 0.5);
+    else if (direction === "in")
+      contents.setZoomLevel(contents.getZoomLevel() + 0.5);
+    else if (direction === "out")
+      contents.setZoomLevel(contents.getZoomLevel() - 0.5);
   });
   ipcMain.on("chat:retrieve:reply", (_event, reqId, chunks) =>
     resolveChatRetrieve(reqId, chunks),
@@ -170,43 +186,40 @@ function registerIpc() {
 
 // The renderer decides what a zoom shortcut zooms: the reader while it owns zoom,
 // otherwise it hands the step back as "window:zoom".
-function buildMenu(): Menu {
-  const zoom = (direction: ZoomDirection) => () =>
-    (BrowserWindow.getFocusedWindow() ?? mainWindow)?.webContents.send("view:zoom", direction);
-  return Menu.buildFromTemplate([
-    ...(isMac ? [{ role: "appMenu" as const }] : []),
-    { role: "fileMenu" },
-    { role: "editMenu" },
-    {
-      label: "View",
-      submenu: [
-        { role: "reload" },
-        { role: "forceReload" },
-        { role: "toggleDevTools" },
-        { type: "separator" },
-        { id: "zoom-reset", label: "Actual Size", accelerator: "CommandOrControl+0", click: zoom("reset") },
-        { id: "zoom-in", label: "Zoom In", accelerator: "CommandOrControl+=", click: zoom("in") },
-        {
-          label: "Zoom In",
-          accelerator: "CommandOrControl+Plus",
-          visible: false,
-          acceleratorWorksWhenHidden: true,
-          click: zoom("in"),
-        },
-        { id: "zoom-out", label: "Zoom Out", accelerator: "CommandOrControl+-", click: zoom("out") },
-        { type: "separator" },
-        { role: "togglefullscreen" },
-      ],
-    },
-    { role: "windowMenu" },
-  ]);
+const zoom = (direction: ZoomDirection) =>
+  mainWindow?.webContents.send("view:zoom", direction);
+
+function openSettings() {
+  settingsRequested = true;
+  showMainWindow();
+  mainWindow?.webContents.send("settings:open");
 }
 
-// ── Window ───────────────────────────────────────────────────────────
+function openPdfs(paths: string[]) {
+  if (paths.length === 0) return;
+  queueOpenedPdfs(paths);
+  if (!started) return;
+  showMainWindow();
+  mainWindow?.webContents.send("documents:pdfOpened");
+}
+
+function showMainWindow() {
+  if (!started) return;
+  if (!mainWindow) {
+    mainWindow = createMainWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+}
+
+function openInBrowser(url: string) {
+  if (/^(https?:\/\/|mailto:)/.test(url)) void shell.openExternal(url);
+}
+
 function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
-    width: 1400,
-    height: 900,
+    ...getInitialBounds(),
     minWidth: 900,
     minHeight: 600,
     titleBarStyle: "hiddenInset",
@@ -216,6 +229,7 @@ function createMainWindow(): BrowserWindow {
       preload: join(__dirname, "../preload/index.js"),
     },
   });
+  rememberWindowState(win);
 
   if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
     win.loadURL(process.env.ELECTRON_RENDERER_URL);
@@ -223,10 +237,16 @@ function createMainWindow(): BrowserWindow {
     win.loadFile(join(__dirname, "../renderer/index.html"));
   }
 
-  // External links open in the user's real browser, not a blank Electron window.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+    openInBrowser(url);
     return { action: "deny" };
+  });
+
+  // A link, or a file dropped outside a drop zone, would otherwise replace the app.
+  win.webContents.on("will-navigate", (event, url) => {
+    if (url === win.webContents.getURL()) return;
+    event.preventDefault();
+    openInBrowser(url);
   });
 
   win.on("closed", () => {
@@ -236,23 +256,42 @@ function createMainWindow(): BrowserWindow {
   return win;
 }
 
-app.whenReady().then(async () => {
+async function start() {
+  await app.whenReady();
   initDatabase();
   // Before anything can serve a file: older installs keep the pdf and cover in
   // a flat layout, and every path helper now assumes per-document folders.
   await migrateDocumentStorage();
   registerPdfProtocol();
   registerIpc();
-  Menu.setApplicationMenu(buildMenu());
-  mainWindow = createMainWindow();
+  Menu.setApplicationMenu(
+    buildMenu({
+      importPdfs: () => void pickPdfPaths().then(openPdfs),
+      openSettings,
+      zoom,
+    }),
+  );
+  started = true;
+  showMainWindow();
+  app.on("activate", showMainWindow);
+}
 
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      mainWindow = createMainWindow();
-    }
+// Two instances would write to the same SQLite database.
+if (app.requestSingleInstanceLock()) {
+  app.on("second-instance", showMainWindow);
+  app.on("open-file", (event, path) => {
+    event.preventDefault();
+    openPdfs([path]);
   });
-});
-
-app.on("window-all-closed", () => {
-  if (!isMac) app.quit();
-});
+  app.on("window-all-closed", () => {
+    if (!isMac) app.quit();
+  });
+  start().catch((error: unknown) => {
+    console.error("[uxie] startup failed", error);
+    dialog.showErrorBox("Uxie couldn't start", String(error));
+    app.exit(1);
+  });
+} else {
+  console.error("[uxie] another Uxie is already running, quitting this one");
+  app.quit();
+}
