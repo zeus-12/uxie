@@ -15,6 +15,7 @@ import {
   type AnchorSource,
   type PopoverAnchor,
 } from "../../lib/popover-placement";
+import { usePopoverPreferenceStore } from "../../lib/store";
 import { cn } from "../../lib/utils";
 
 const ARROW_FILL = "M0 0H20V0.5C16 0.5 14 2.5 12.2 5.6Q10 9 7.8 5.6C6 2.5 4 0.5 0 0.5Z";
@@ -32,6 +33,9 @@ export const AnchoredPopover = forwardRef<HTMLDivElement, Props>(
     const anchorRef = useRef(anchor);
     anchorRef.current = anchor;
     const lastAnchor = useRef<PopoverAnchor | null>(null);
+    const preferredSide = usePopoverPreferenceStore((state) => state.popoverSide);
+    const preferredSideRef = useRef(preferredSide);
+    preferredSideRef.current = preferredSide;
 
     const layout = useCallback(() => {
       const el = node.current;
@@ -46,6 +50,7 @@ export const AnchoredPopover = forwardRef<HTMLDivElement, Props>(
         geometry,
         { width: el.offsetWidth, height: el.offsetHeight },
         aboveBottomOverlays(scrollBounds(el), overlays),
+        preferredSideRef.current,
       );
       const parent = el.offsetParent;
       const origin = parent?.getBoundingClientRect();
@@ -57,7 +62,7 @@ export const AnchoredPopover = forwardRef<HTMLDivElement, Props>(
       el.dataset.side = placement.side;
     }, []);
 
-    useLayoutEffect(layout, [anchor, layout]);
+    useLayoutEffect(layout, [anchor, layout, preferredSide]);
 
     useEffect(() => {
       const el = node.current;

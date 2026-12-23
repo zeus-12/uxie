@@ -4,6 +4,7 @@ import { type RetrievedChunk } from "./chat";
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { PopoverSide } from "./popover-placement";
 import { getEngineFromVoice, type TTSEngineType, type TTSVoiceId } from "./tts";
 import { BROWSER_VOICES } from "./tts/providers/browser-provider";
 import { DEFAULT_HIGHLIGHT_COLOR, type HighlightColor } from "./highlight-colors";
@@ -248,5 +249,20 @@ export const useSidebarTabStore = create<SidebarTabStore>()(
       setTab: (tab) => set({ tab }),
     }),
     { name: "sidebar-tab" },
+  ),
+);
+
+interface PopoverPreferenceStore {
+  popoverSide: PopoverSide;
+  setPopoverSide: (side: PopoverSide) => void;
+}
+
+export const usePopoverPreferenceStore = create<PopoverPreferenceStore>()(
+  persist(
+    (set) => ({
+      popoverSide: "bottom",
+      setPopoverSide: (popoverSide) => set({ popoverSide }),
+    }),
+    { name: "popover-preference" },
   ),
 );

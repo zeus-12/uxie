@@ -26,6 +26,16 @@ describe("placePopover", () => {
     expect(placement.top).toBe(700 - 16 - size.height);
   });
 
+  it("sits above the selection when the reader prefers it", () => {
+    const placement = placePopover(anchorAt(500, 300, 260), size, viewport, "top");
+    expect(placement.side).toBe("top");
+    expect(placement.top).toBe(260 - 16 - size.height);
+  });
+
+  it("falls back below when the preferred top side has no room", () => {
+    expect(placePopover(anchorAt(500, 30), size, viewport, "top").side).toBe("bottom");
+  });
+
   it("stays below when neither side fits", () => {
     const tight = { ...viewport, bottom: 80 };
     expect(placePopover(anchorAt(500, 20), size, tight).side).toBe("bottom");

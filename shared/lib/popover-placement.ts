@@ -27,13 +27,17 @@ export function placePopover(
   anchor: PopoverAnchor,
   size: { width: number; height: number },
   bounds: Box,
+  preferredSide: PopoverSide = "bottom",
 ): PopoverPlacement {
   const offset = POPOVER_GAP + POPOVER_ARROW_HEIGHT;
   const belowTop = anchor.line.bottom + offset;
   const aboveTop = anchor.block.top - offset - size.height;
   const fitsBelow = belowTop + size.height <= bounds.bottom - POPOVER_EDGE;
   const fitsAbove = aboveTop >= bounds.top + POPOVER_EDGE;
-  const side: PopoverSide = !fitsBelow && fitsAbove ? "top" : "bottom";
+  const fits = { bottom: fitsBelow, top: fitsAbove };
+  const otherSide: PopoverSide = preferredSide === "bottom" ? "top" : "bottom";
+  const side =
+    !fits[preferredSide] && fits[otherSide] ? otherSide : preferredSide;
   const left = clamp(
     anchor.x - size.width / 2,
     bounds.left + POPOVER_EDGE,
