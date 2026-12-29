@@ -1,0 +1,50 @@
+name: Keep-alive check
+
+# Vercel doesn't report a failed cron, so this opens an issue when uxie can't reach
+# its database or Vercel's crons (apps/web/vercel.json) have stopped.
+on:
+  schedule:
+    - cron: "23 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  check:
+    name: Reach the database
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: Database keep-alive is failing
+    steps:
+      - name: Call the keep-alive route
+        run: |
+          body=$(curl --fail --silent --show-error --max-time 60 \
+            --retry 5 --retry-delay 60 --retry-all-errors \
+            https://uxie.vercel.app/api/cron/keep-alive)
+          echo "$body"
+          # Vercel runs it every 6 hours; 12 allows for one missed run.
+          jq --exit-status '.lastRunAt != null and
+            (now - (.lastRunAt | sub("\\.\\d+"; "") | fromdate)) < 43200' <<< "$body"
+
+      - name: Open an issue
+        if: failure()
+        env:
+          BODY: |
+            Supabase will pause the database if this lasts about a week.
+            Opening the project in the Supabase dashboard keeps it awake meanwhile.
+
+            Failed run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          open=$(gh issue list --state open --search "$TITLE in:title" --json title --jq "map(select(.title == \"$TITLE\")) | length")
+          if [ "$open" = 0 ]; then
+            gh issue create --title "$TITLE" --body "$BODY" --assignee "$GITHUB_REPOSITORY_OWNER"
+          fi
+
+      # Otherwise an old issue would hide the next failure.
+      - name: Close the issue once it works again
+        run: |
+          gh issue list --state open --search "$TITLE in:title" --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" |
+            xargs --no-run-if-empty -n 1 gh issue close --comment "The keep-alive is working again."

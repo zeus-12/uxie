@@ -89,6 +89,18 @@ first, and drop or rename them in a later release once nothing reads them.
 If a migration fails halfway, later deploys stop on it. Fix the database, then mark it with
 `prisma migrate resolve --applied <name>` or `--rolled-back <name>` and redeploy.
 
+## Keeping the database awake
+
+Supabase pauses a Free project after a week with too little database activity.
+
+- **`/api/cron/keep-alive`** reads from the database and rewrites one row in `KeepAlive`. Vercel Cron
+  calls it four times a day (`vercel.json`): Supabase asks for a few requests every day, and the
+  Hobby plan runs each cron at most once a day.
+- **The Keep-alive check workflow** asks the same route daily when it last ran. It opens an issue if
+  the database can't be reached or the crons have stopped, and closes it once they work again. GitHub
+  turns scheduled workflows off after 60 days without repo activity; the crons keep running, and you
+  can turn the check back on in the Actions tab.
+
 ## Things worth knowing
 
 - **Plan limits** live in `src/lib/constants.ts` (`PLANS`). Document count, page count and
