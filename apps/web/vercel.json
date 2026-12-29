@@ -1,4 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "bash scripts/vercel-build.sh"
+  "buildCommand": "bash scripts/vercel-build.sh",
+  "crons": [
+    { "path": "/api/cron/keep-alive", "schedule": "0 1 * * *" },
+    { "path": "/api/cron/keep-alive", "schedule": "0 7 * * *" },
+    { "path": "/api/cron/keep-alive", "schedule": "0 13 * * *" },
+    { "path": "/api/cron/keep-alive", "schedule": "0 19 * * *" }
+  ]
 }

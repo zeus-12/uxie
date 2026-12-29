@@ -283,3 +283,9 @@ model FlashcardAttempt {
 
   moreInfo String?
 }
+
+// A single row that /api/cron/keep-alive rewrites, so Supabase sees a real write.
+model KeepAlive {
+  id        Int      @id @default(1)
+  lastRunAt DateTime
+}
