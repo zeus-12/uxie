@@ -15,7 +15,7 @@ export async function GET(req: Request) {
       await prisma.document.count();
       await prisma.keepAlive.upsert({
         where: { id: 1 },
-        create: { lastRunAt },
+        create: { id: 1, lastRunAt },
         update: { lastRunAt },
       });
     }
@@ -24,6 +24,6 @@ export async function GET(req: Request) {
     return Response.json({ lastRunAt: row?.lastRunAt ?? null });
   } catch (err) {
     console.error("[cron/keep-alive]", err);
-    return Response.json({ error: "Database unreachable" }, { status: 503 });
+    return Response.json({ error: "Keep-alive failed" }, { status: 503 });
   }
 }

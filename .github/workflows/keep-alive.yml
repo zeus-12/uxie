@@ -14,6 +14,10 @@ jobs:
   check:
     name: Reach the database
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: Database keep-alive is failing
     steps:
       - name: Call the keep-alive route
         run: |
@@ -28,9 +32,6 @@ jobs:
       - name: Open an issue
         if: failure()
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TITLE: Database keep-alive is failing
           BODY: |
             Supabase will pause the database if this lasts about a week.
             Opening the project in the Supabase dashboard keeps it awake meanwhile.
@@ -41,3 +42,9 @@ jobs:
           if [ "$open" = 0 ]; then
             gh issue create --title "$TITLE" --body "$BODY" --assignee "$GITHUB_REPOSITORY_OWNER"
           fi
+
+      # Otherwise an old issue would hide the next failure.
+      - name: Close the issue once it works again
+        run: |
+          gh issue list --state open --search "$TITLE in:title" --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" |
+            xargs --no-run-if-empty -n 1 gh issue close --comment "The keep-alive is working again."
