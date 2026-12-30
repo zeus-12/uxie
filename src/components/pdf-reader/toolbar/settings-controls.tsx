@@ -79,7 +79,6 @@ export const SettingsControls = () => {
   const setSpeakAlongEnabled = usePdfSettingsStore(
     (state) => state.setSpeakAlongEnabled,
   );
-
   useOnClickOutside(containerRef, (e) => {
     if (iconRef.current?.contains(e.target as Node)) {
       return;

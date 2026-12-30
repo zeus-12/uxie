@@ -1,4 +1,5 @@
 import { SPEAK_ALONG_STATUS } from "@/components/pdf-reader/speak-along";
+import { useLocalStt } from "@/hooks/use-local-stt";
 import { useLocalTts } from "@/hooks/use-local-tts";
 import {
   cleanSentenceForTts,
@@ -14,7 +15,7 @@ import {
   type WordWithPosition,
 } from "@/lib/tts/utils";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 
 type SpeakAlongWord = WordWithPosition & {
@@ -97,16 +98,14 @@ export function useSpeakAlong({ pageCount }: { pageCount: number }) {
   const [currentWord, setCurrentWord] = useState<string | null>(null);
   const [currentSentence, setCurrentSentence] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const [isListening, setIsListening] = useState(false);
   const [lastHeard, setLastHeard] = useState<string | null>(null);
   const [showDefinition, setShowDefinition] = useState(false);
 
   const wordsRef = useRef<SpeakAlongWord[]>([]);
   const currentWordIndexRef = useRef(0);
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
-  const hasShownErrorRef = useRef(false);
-  const statusRef = useRef(status);
-  statusRef.current = status;
+  // Stable indirection so the STT hook can call the latest handleSpeechResult
+  // without re-subscribing on every render.
+  const handleSpeechResultRef = useRef<(text: string) => void>(() => {});
 
   const cleanWord = currentWord ? cleanWordForLookup(currentWord) : "";
   const { data: wordDefinition, isLoading: isLoadingDefinition } = useQuery({
@@ -121,59 +120,67 @@ export function useSpeakAlong({ pageCount }: { pageCount: number }) {
 
   const currentVoice = usePdfSettingsStore((state) => state.voice);
 
-  // Initialize speech recognition
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const SpeechRecognition =
-      window.SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      console.warn("[SpeakAlong] Speech recognition not supported");
-      return;
-    }
-
-    const recognition = new SpeechRecognition();
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.lang = "en-US";
-
-    recognitionRef.current = recognition;
-
-    return () => {
-      try {
-        recognition.stop();
-      } catch {}
-    };
-  }, []);
+  // On-device streaming speech recognition (Moonshine). Unlike the native Web
+  // Speech Recognition API (Chrome-only, Google-hosted), this runs a local
+  // model and works in every browser, incl. Arc.
+  const {
+    start: sttStart,
+    stop: sttStop,
+    isListening,
+    isStarting,
+  } = useLocalStt("moonshine", {
+    onTranscript: (text) => handleSpeechResultRef.current(text),
+  });
 
   const handleSpeechResult = useCallback((transcript: string) => {
     if (!transcript) return;
 
-    const spokenWords = transcript.toLowerCase().split(/\s+/);
-    const lastSpoken = normalizeWord(spokenWords[spokenWords.length - 1] || "");
+    // On-device ASR returns a whole phrase per speech segment (not incremental
+    // word-by-word like the old streaming recognizer). Walk through EVERY spoken
+    // word and advance the cursor past each expected word it matches, tolerating
+    // small gaps (a skipped/misheard word) via MAX_LOOK_AHEAD.
+    const spokenWords = transcript
+      .toLowerCase()
+      .split(/\s+/)
+      .map(normalizeWord)
+      .filter(Boolean);
+    if (spokenWords.length === 0) return;
 
-    if (!lastSpoken) return;
-
-    setLastHeard(spokenWords[spokenWords.length - 1] || null);
+    setLastHeard(spokenWords[spokenWords.length - 1] ?? null);
 
     const words = wordsRef.current;
-    const currentIdx = currentWordIndexRef.current;
+    let advanced = false;
 
-    for (let offset = 0; offset <= MAX_LOOK_AHEAD; offset++) {
-      const checkIdx = currentIdx + offset;
-      if (checkIdx >= words.length) break;
+    for (const spoken of spokenWords) {
+      const currentIdx = currentWordIndexRef.current;
+      for (let offset = 0; offset <= MAX_LOOK_AHEAD; offset++) {
+        const checkIdx = currentIdx + offset;
+        if (checkIdx >= words.length) break;
 
-      const wordInfo = words[checkIdx];
-      if (!wordInfo) continue;
-
-      const expectedWord = normalizeWord(wordInfo.displayWord);
-      if (expectedWord && lastSpoken === expectedWord) {
-        currentWordIndexRef.current = checkIdx + 1;
-        updateWordDisplayRef.current();
-        return;
+        const expectedWord = normalizeWord(words[checkIdx]?.displayWord ?? "");
+        if (expectedWord && spoken === expectedWord) {
+          currentWordIndexRef.current = checkIdx + 1;
+          advanced = true;
+          break;
+        }
       }
     }
+
+    if (process.env.NODE_ENV !== "production") {
+      console.log(
+        "[SpeakAlong] heard:",
+        spokenWords.join(" "),
+        "| advanced:",
+        advanced,
+        "| next expected:",
+        normalizeWord(words[currentWordIndexRef.current]?.displayWord ?? ""),
+      );
+    }
+
+    if (advanced) updateWordDisplayRef.current();
   }, []);
+
+  handleSpeechResultRef.current = handleSpeechResult;
 
   const highlightSpeakAlongWord = useCallback(
     (wordInfo: SpeakAlongWord) => {
@@ -239,78 +246,16 @@ export function useSpeakAlong({ pageCount }: { pageCount: number }) {
   const updateWordDisplayRef = useRef(updateWordDisplay);
   updateWordDisplayRef.current = updateWordDisplay;
 
+  // Listening state, mic acquisition, model loading, and error toasts are all
+  // handled by the STT provider (see use-local-stt). Errors (e.g. mic denied)
+  // surface as toasts there; the user can still advance manually with arrows.
   const stopRecognition = useCallback(() => {
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {}
-    }
-    setIsListening(false);
-  }, []);
+    sttStop();
+  }, [sttStop]);
 
   const startRecognition = useCallback(() => {
-    const recognition = recognitionRef.current;
-    if (!recognition) {
-      toast.error("Speech recognition not supported in this browser");
-      return false;
-    }
-
-    recognition.onresult = (event) => {
-      let transcript = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const result = event.results[i];
-        if (result?.[0]?.transcript) {
-          transcript += result[0].transcript;
-        }
-      }
-      handleSpeechResult(transcript);
-    };
-
-    recognition.onstart = () => {
-      setIsListening(true);
-      hasShownErrorRef.current = false;
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-      // Auto-restart if still in listening mode
-      if (statusRef.current === SPEAK_ALONG_STATUS.LISTENING) {
-        try {
-          recognition.start();
-        } catch {}
-      }
-    };
-
-    recognition.onerror = (event) => {
-      console.warn("[SpeakAlong] Speech recognition error:", event.error);
-      setIsListening(false);
-
-      if (!hasShownErrorRef.current) {
-        hasShownErrorRef.current = true;
-        if (event.error === "network") {
-          toast.error(
-            "Speech recognition not working. Please check browser settings.",
-          );
-        } else if (event.error === "not-allowed") {
-          toast.error(
-            "Microphone access denied. Please allow microphone access.",
-          );
-        } else if (event.error !== "aborted" && event.error !== "no-speech") {
-          toast.error(
-            `Speech error: ${event.error}. Use arrow keys to advance manually.`,
-          );
-        }
-      }
-    };
-
-    try {
-      recognition.start();
-      return true;
-    } catch (err) {
-      console.warn("[SpeakAlong] Failed to start recognition:", err);
-      return false;
-    }
-  }, [handleSpeechResult]);
+    void sttStart();
+  }, [sttStart]);
 
   const loadSentence = useCallback(
     (pageNumber: number) => {
@@ -350,7 +295,6 @@ export function useSpeakAlong({ pageCount }: { pageCount: number }) {
         return;
       }
       setStatus(SPEAK_ALONG_STATUS.LISTENING);
-      hasShownErrorRef.current = false;
       startRecognition();
     },
     [loadSentence, startRecognition],
@@ -374,7 +318,6 @@ export function useSpeakAlong({ pageCount }: { pageCount: number }) {
 
   const resume = useCallback(() => {
     setStatus(SPEAK_ALONG_STATUS.LISTENING);
-    hasShownErrorRef.current = false;
     startRecognition();
   }, [startRecognition]);
 
@@ -452,6 +395,7 @@ export function useSpeakAlong({ pageCount }: { pageCount: number }) {
     currentSentence,
     currentPage,
     isListening,
+    isStarting,
     lastHeard,
     wordDefinition: wordDefinition ?? null,
     isLoadingDefinition,

@@ -116,6 +116,7 @@ export function SpeakAlong({
     status,
     currentWord,
     isListening,
+    isStarting,
     lastHeard,
     wordDefinition,
     isLoadingDefinition,
@@ -344,17 +345,28 @@ export function SpeakAlong({
             </AnimatePresence>
 
             {/* Listening indicator */}
-            {isActive && (
+            {(isActive || isStarting) && (
               <div className="flex items-center justify-center gap-2 mt-3">
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    isListening
-                      ? "bg-red-500 animate-pulse"
-                      : "bg-muted-foreground"
-                  }`}
-                />
+                {isStarting ? (
+                  <Loader2Icon
+                    size={12}
+                    className="animate-spin text-muted-foreground"
+                  />
+                ) : (
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      isListening
+                        ? "bg-red-500 animate-pulse"
+                        : "bg-muted-foreground"
+                    }`}
+                  />
+                )}
                 <span className="text-xs text-muted-foreground">
-                  {isListening ? "Listening..." : "Paused"}
+                  {isStarting
+                    ? "Starting…"
+                    : isListening
+                      ? "Listening..."
+                      : "Paused"}
                 </span>
               </div>
             )}

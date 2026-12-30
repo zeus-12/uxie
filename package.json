@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "scripts:db-dump": "tsx src/scripts/db-dump.ts",
-    "scripts": "tsx src/scripts/index.ts"
+    "scripts": "tsx src/scripts/index.ts",
+    "predev": "node scripts/copy-vad-assets.mjs",
+    "prebuild": "node scripts/copy-vad-assets.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.2",
@@ -44,6 +46,7 @@
     "@radix-ui/react-slot": "^1.0.2",
     "@radix-ui/react-tabs": "^1.0.4",
     "@radix-ui/react-tooltip": "^1.0.7",
+    "@ricky0123/vad-web": "^0.0.30",
     "@supabase/supabase-js": "^2.45.3",
     "@t3-oss/env-nextjs": "^0.6.0",
     "@tanstack/react-query": "^4.29.25",
